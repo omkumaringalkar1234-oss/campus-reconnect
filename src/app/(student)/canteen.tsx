@@ -40,6 +40,9 @@ export default function CanteenScreen() {
   const { glass } = useAppTheme();
 
   const [activeCategory, setActiveCategory] = useState<string>('All');
+  const [selectedStall, setSelectedStall] = useState<string>('All Stalls');
+  const [searchQuery, setSearchQuery] = useState<string>('');
+  const [dietFilter, setDietFilter] = useState<'all' | 'veg' | 'non-veg'>('all');
   const [foodItems, setFoodItems] = useState<FoodItem[]>([]);
   const [cart, setCart] = useState<Record<string, number>>({});
   const [cartModalVisible, setCartModalVisible] = useState(false);
@@ -63,14 +66,24 @@ export default function CanteenScreen() {
   const prevOrderStatusesRef = React.useRef<Record<string, OrderStatus>>({});
   const isInitialStudentLoadRef = React.useRef<boolean>(true);
 
-  const categories = ['All', 'Popular', 'Quick Bites', 'Drinks', 'Meals'];
+  const categories = [
+    'All',
+    'Popular',
+    'Quick Bites',
+    'Meals',
+    'South Indian',
+    'Drinks',
+    'Chinese',
+    'Parathas & Rolls',
+    'Burgers & Fast Food',
+  ];
 
   const loadMenuAndHistory = async () => {
     const activeCollegeId = college?.id || 'col_jspm_tathawade';
     const activeStudentUid = profile?.uid || '';
     try {
       const [items, ords, config] = await Promise.all([
-        DataService.getFoodItems(activeCollegeId, activeCategory),
+        DataService.getFoodItems(activeCollegeId),
         DataService.getOrders(activeCollegeId, activeStudentUid),
         DataService.getPayoutConfig('fc_jspm_main'),
       ]);
@@ -122,7 +135,7 @@ export default function CanteenScreen() {
         window.removeEventListener('storage', handleStorage);
       }
     };
-  }, [college, activeCategory, profile]);
+  }, [college, profile]);
 
   const activeOrders = myOrders.filter((o) => o.orderStatus !== 'completed');
 
@@ -312,14 +325,101 @@ export default function CanteenScreen() {
     }
   };
 
+  const stalls = [
+    'All Stalls',
+    ...Array.from(new Set(foodItems.map((i) => i.stallName).filter(Boolean) as string[])),
+  ];
+
+  const displayedItems = foodItems.filter((item) => {
+    if (activeCategory !== 'All' && item.category.toLowerCase() !== activeCategory.toLowerCase()) {
+      return false;
+    }
+    if (selectedStall !== 'All Stalls' && item.stallName !== selectedStall) {
+      return false;
+    }
+    if (dietFilter === 'veg' && !item.isVeg) return false;
+    if (dietFilter === 'non-veg' && item.isVeg) return false;
+    if (searchQuery.trim()) {
+      const q = searchQuery.toLowerCase();
+      const matchName = item.name.toLowerCase().includes(q);
+      const matchDesc = item.description?.toLowerCase().includes(q);
+      const matchStall = item.stallName?.toLowerCase().includes(q);
+      if (!matchName && !matchDesc && !matchStall) return false;
+    }
+    return true;
+  });
+
   const getItemIcon = (cat: string, name: string) => {
-    if (cat === 'Drinks' || name.toLowerCase().includes('coffee') || name.toLowerCase().includes('tea') || name.toLowerCase().includes('chai')) {
+    const n = name.toLowerCase();
+    const c = cat.toLowerCase();
+    if (
+      c.includes('drink') ||
+      n.includes('coffee') ||
+      n.includes('tea') ||
+      n.includes('shake') ||
+      n.includes('juice') ||
+      n.includes('soda') ||
+      n.includes('lassi') ||
+      n.includes('sarbat') ||
+      n.includes('taak') ||
+      n.includes('panhe')
+    ) {
       return 'cafe';
     }
-    if (cat === 'Meals' || name.toLowerCase().includes('thali') || name.toLowerCase().includes('dosa')) {
+    if (
+      c.includes('south') ||
+      n.includes('dosa') ||
+      n.includes('idli') ||
+      n.includes('uttapa') ||
+      n.includes('vada sambar')
+    ) {
+      return 'sunny-outline';
+    }
+    if (
+      c.includes('chinese') ||
+      n.includes('noodle') ||
+      n.includes('manchurian') ||
+      n.includes('soup') ||
+      n.includes('chilli') ||
+      n.includes('crispy')
+    ) {
+      return 'flame-outline';
+    }
+    if (
+      c.includes('paratha') ||
+      c.includes('roll') ||
+      n.includes('paratha') ||
+      n.includes('roll') ||
+      n.includes('momo') ||
+      n.includes('dhapata')
+    ) {
+      return 'layers-outline';
+    }
+    if (
+      c.includes('burger') ||
+      n.includes('burger') ||
+      n.includes('pizza') ||
+      n.includes('fries') ||
+      n.includes('maggi') ||
+      n.includes('sandwich') ||
+      n.includes('toast')
+    ) {
+      return 'fast-food';
+    }
+    if (
+      c.includes('meal') ||
+      n.includes('thali') ||
+      n.includes('rice') ||
+      n.includes('biryani') ||
+      n.includes('chole') ||
+      n.includes('paneer') ||
+      n.includes('chicken') ||
+      n.includes('misal') ||
+      n.includes('pithla')
+    ) {
       return 'restaurant';
     }
-    return 'fast-food';
+    return 'nutrition-outline';
   };
 
   const getCategoryIcon = (cat: string) => {
@@ -378,7 +478,7 @@ export default function CanteenScreen() {
         </View>
 
         <Text style={styles.screenSub}>
-          Order fresh food ahead, avoid queues, and pick up easily with your 4-digit code.
+          Order fresh food from your favorite campus stalls ahead, avoid lines, and pick up easily.
         </Text>
 
         {/* ACTIVE ORDER LIVE TRACKER BANNER */}
@@ -454,6 +554,74 @@ export default function CanteenScreen() {
           </GlassCard>
         )}
 
+        {/* SEARCH BAR */}
+        <View style={styles.searchBarContainer}>
+          <Ionicons name="search-outline" size={18} color={glass.textMuted} style={styles.searchIcon} />
+          <TextInput
+            placeholder="Search dishes, stalls (e.g. Misal, Dosa, Twisto, Momos)..."
+            placeholderTextColor={glass.textMuted}
+            value={searchQuery}
+            onChangeText={setSearchQuery}
+            style={[styles.searchInput, { color: glass.text }]}
+          />
+          {searchQuery.length > 0 && (
+            <Pressable onPress={() => setSearchQuery('')} style={{ padding: 4 }}>
+              <Ionicons name="close-circle" size={18} color={glass.textMuted} />
+            </Pressable>
+          )}
+        </View>
+
+        {/* STALLS FILTER PILLS */}
+        <View style={{ marginBottom: 6 }}>
+          <Text style={styles.filterSectionTitle}>CAMPUS FOOD STALLS</Text>
+        </View>
+        <ScrollView
+          horizontal
+          showsHorizontalScrollIndicator={false}
+          contentContainerStyle={styles.stallScroll}
+          style={styles.stallScrollView}
+        >
+          {stalls.map((stall) => {
+            const isActive = selectedStall === stall;
+            return (
+              <GlassPill
+                key={stall}
+                selected={isActive}
+                variant="teal"
+                onPress={() => setSelectedStall(stall)}
+                style={styles.stallPill}
+              >
+                {stall}
+              </GlassPill>
+            );
+          })}
+        </ScrollView>
+
+        {/* CATEGORY & DIET FILTER ROW */}
+        <View style={styles.categoryHeaderRow}>
+          <Text style={styles.filterSectionTitle}>CATEGORIES</Text>
+          <View style={{ flexDirection: 'row', gap: 6 }}>
+            <Pressable
+              onPress={() => setDietFilter('all')}
+              style={[styles.dietChip, dietFilter === 'all' && styles.dietChipActive]}
+            >
+              <Text style={[styles.dietChipText, dietFilter === 'all' && styles.dietChipTextActive]}>All</Text>
+            </Pressable>
+            <Pressable
+              onPress={() => setDietFilter('veg')}
+              style={[styles.dietChip, dietFilter === 'veg' && styles.dietChipActiveVeg]}
+            >
+              <Text style={[styles.dietChipText, dietFilter === 'veg' && { color: Glass.teal, fontWeight: '700' }]}>🟢 Veg</Text>
+            </Pressable>
+            <Pressable
+              onPress={() => setDietFilter('non-veg')}
+              style={[styles.dietChip, dietFilter === 'non-veg' && styles.dietChipActiveNonVeg]}
+            >
+              <Text style={[styles.dietChipText, dietFilter === 'non-veg' && { color: Glass.danger, fontWeight: '700' }]}>🔴 Non-Veg</Text>
+            </Pressable>
+          </View>
+        </View>
+
         {/* CATEGORY PILLS */}
         <ScrollView
           horizontal
@@ -477,68 +645,96 @@ export default function CanteenScreen() {
           })}
         </ScrollView>
 
+        {/* RESULTS COUNT */}
+        <View style={styles.resultsCountRow}>
+          <Text style={styles.resultsCountText}>
+            Showing {displayedItems.length} item{displayedItems.length !== 1 ? 's' : ''}
+            {selectedStall !== 'All Stalls' ? ` from ${selectedStall}` : ''}
+          </Text>
+        </View>
+
         {/* MENU LIST */}
         <View style={styles.menuList}>
-          {foodItems.map((item) => {
-            const qtyInCart = cart[item.id] || 0;
-            return (
-              <GlassCard
-                key={item.id}
-                variant="interactive"
-                style={[styles.foodCard, { backgroundColor: Glass.bgCard, borderColor: Glass.border }]}
-              >
-                <View style={[styles.foodIconBox, { backgroundColor: Glass.purpleDim }]}>
-                  <Ionicons
-                    name={getItemIcon(item.category, item.name)}
-                    size={28}
-                    color={glass.purple}
-                  />
-                </View>
-
-                <View style={styles.foodInfo}>
-                  <GlassBadge variant="purple" size="sm" style={styles.prepBadge}>
-                    {item.prepTimeMinutes} min
-                  </GlassBadge>
-
-                  <Text style={styles.foodName}>{item.name}</Text>
-                  <Text style={styles.foodDesc} numberOfLines={2}>
-                    {item.description}
-                  </Text>
-
-                  <View style={styles.foodBottomRow}>
-                    <Text style={styles.foodPrice}>₹{item.price}</Text>
-
-                    {qtyInCart > 0 ? (
-                      <View style={styles.stepperBox}>
-                        <Pressable
-                          style={styles.stepperBtn}
-                          onPress={() => removeFromCart(item.id)}
-                        >
-                          <Ionicons name="remove" size={14} color={glass.text} />
-                        </Pressable>
-                        <Text style={styles.stepperQty}>{qtyInCart}</Text>
-                        <Pressable
-                          style={styles.stepperBtn}
-                          onPress={() => addToCart(item.id)}
-                        >
-                          <Ionicons name="add" size={14} color={glass.text} />
-                        </Pressable>
-                      </View>
-                    ) : (
-                      <GlassButton
-                        variant="primary"
-                        size="sm"
-                        onPress={() => addToCart(item.id)}
-                        style={styles.addBtn}
-                      >
-                        + Add
-                      </GlassButton>
-                    )}
+          {displayedItems.length === 0 ? (
+            <GlassCard variant="flat" style={{ padding: 24, alignItems: 'center' }}>
+              <Ionicons name="restaurant-outline" size={36} color={glass.textMuted} style={{ marginBottom: 8 }} />
+              <Text style={{ color: glass.text, fontSize: 16, fontWeight: '700', marginBottom: 4 }}>No items found</Text>
+              <Text style={{ color: glass.textMuted, fontSize: 13, textAlign: 'center' }}>
+                Try adjusting your search query, stall selection, or diet preference.
+              </Text>
+            </GlassCard>
+          ) : (
+            displayedItems.map((item) => {
+              const qtyInCart = cart[item.id] || 0;
+              return (
+                <GlassCard
+                  key={item.id}
+                  variant="interactive"
+                  style={[styles.foodCard, { backgroundColor: Glass.bgCard, borderColor: Glass.border }]}
+                >
+                  <View style={[styles.foodIconBox, { backgroundColor: Glass.purpleDim }]}>
+                    <Ionicons
+                      name={getItemIcon(item.category, item.name)}
+                      size={28}
+                      color={glass.purple}
+                    />
                   </View>
-                </View>
-              </GlassCard>
-            );
-          })}
+
+                  <View style={styles.foodInfo}>
+                    <View style={styles.foodBadgesRow}>
+                      {item.stallName && (
+                        <GlassBadge variant="teal" size="xs">
+                          {item.stallName}
+                        </GlassBadge>
+                      )}
+                      <GlassBadge variant={item.isVeg ? 'teal' : 'danger'} size="xs">
+                        {item.isVeg ? '🟢 VEG' : '🔴 NON-VEG'}
+                      </GlassBadge>
+                      <GlassBadge variant="purple" size="xs">
+                        {item.prepTimeMinutes} min
+                      </GlassBadge>
+                    </View>
+
+                    <Text style={styles.foodName}>{item.name}</Text>
+                    <Text style={styles.foodDesc} numberOfLines={2}>
+                      {item.description}
+                    </Text>
+
+                    <View style={styles.foodBottomRow}>
+                      <Text style={styles.foodPrice}>₹{item.price}</Text>
+
+                      {qtyInCart > 0 ? (
+                        <View style={styles.stepperBox}>
+                          <Pressable
+                            style={styles.stepperBtn}
+                            onPress={() => removeFromCart(item.id)}
+                          >
+                            <Ionicons name="remove" size={14} color={glass.text} />
+                          </Pressable>
+                          <Text style={styles.stepperQty}>{qtyInCart}</Text>
+                          <Pressable
+                            style={styles.stepperBtn}
+                            onPress={() => addToCart(item.id)}
+                          >
+                            <Ionicons name="add" size={14} color={glass.text} />
+                          </Pressable>
+                        </View>
+                      ) : (
+                        <GlassButton
+                          variant="primary"
+                          size="sm"
+                          onPress={() => addToCart(item.id)}
+                          style={styles.addBtn}
+                        >
+                          + Add
+                        </GlassButton>
+                      )}
+                    </View>
+                  </View>
+                </GlassCard>
+              );
+            })
+          )}
         </View>
       </ScrollView>
 
@@ -1084,8 +1280,79 @@ const styles = StyleSheet.create({
     fontWeight: Glass.fontWeight.semibold,
     color: Glass.textMuted,
   },
+  searchBarContainer: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: Glass.bgCard,
+    borderRadius: Glass.radius.lg,
+    borderWidth: 1,
+    borderColor: Glass.border,
+    paddingHorizontal: Glass.space.md,
+    marginBottom: Glass.space.md,
+    height: 46,
+  },
+  searchIcon: {
+    marginRight: Glass.space.xs,
+  },
+  searchInput: {
+    flex: 1,
+    fontSize: Glass.fontSize.sm,
+    height: '100%',
+  },
+  stallScrollView: {
+    marginBottom: Glass.space.md,
+  },
+  stallScroll: {
+    gap: Glass.space.xs,
+    paddingRight: Glass.space.md,
+  },
+  stallPill: {
+    paddingHorizontal: Glass.space.md,
+    paddingVertical: Glass.space.xs,
+  },
+  filterSectionTitle: {
+    fontSize: Glass.fontSize.xs,
+    fontWeight: Glass.fontWeight.extrabold,
+    color: Glass.textMuted,
+    letterSpacing: 0.5,
+  },
+  categoryHeaderRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginBottom: Glass.space.xs,
+  },
+  dietChip: {
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+    borderRadius: Glass.radius.sm,
+    backgroundColor: Glass.bgCard,
+    borderWidth: 1,
+    borderColor: Glass.border,
+  },
+  dietChipActive: {
+    borderColor: Glass.purple,
+    backgroundColor: Glass.purpleDim,
+  },
+  dietChipActiveVeg: {
+    borderColor: Glass.teal,
+    backgroundColor: Glass.tealDim,
+  },
+  dietChipActiveNonVeg: {
+    borderColor: Glass.danger,
+    backgroundColor: Glass.dangerDim,
+  },
+  dietChipText: {
+    fontSize: 11,
+    color: Glass.textMuted,
+    fontWeight: '600',
+  },
+  dietChipTextActive: {
+    color: Glass.purple,
+    fontWeight: '700',
+  },
   categoryScrollView: {
-    marginBottom: Glass.space.xl,
+    marginBottom: Glass.space.sm,
   },
   categoryScroll: {
     gap: Glass.space.sm,
@@ -1094,6 +1361,22 @@ const styles = StyleSheet.create({
   categoryPill: {
     paddingHorizontal: Glass.space.md,
     paddingVertical: Glass.space.xs,
+  },
+  resultsCountRow: {
+    marginBottom: Glass.space.sm,
+    paddingHorizontal: 2,
+  },
+  resultsCountText: {
+    fontSize: Glass.fontSize.xs,
+    color: Glass.textMuted,
+    fontWeight: '600',
+  },
+  foodBadgesRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    flexWrap: 'wrap',
+    marginBottom: 6,
   },
   menuList: {
     gap: Glass.space.md,

@@ -261,6 +261,7 @@ export default function FoodCourtScreen() {
     const matchesSearch =
       !menuSearch.trim() ||
       item.name.toLowerCase().includes(menuSearch.toLowerCase()) ||
+      (item.stallName && item.stallName.toLowerCase().includes(menuSearch.toLowerCase())) ||
       item.description.toLowerCase().includes(menuSearch.toLowerCase());
     return matchesCat && matchesSearch;
   });
@@ -916,7 +917,17 @@ export default function FoodCourtScreen() {
             showsHorizontalScrollIndicator={false}
             contentContainerStyle={styles.categoryPillsScroll}
           >
-            {['All', 'Popular', 'Meals', 'Snacks', 'Drinks', 'Quick Bites'].map((cat) => {
+            {[
+              'All',
+              'Popular',
+              'Quick Bites',
+              'Meals',
+              'South Indian',
+              'Drinks',
+              'Chinese',
+              'Parathas & Rolls',
+              'Burgers & Fast Food',
+            ].map((cat) => {
               const isSelected = selectedCategory === cat;
               return (
                 <Pressable
@@ -979,6 +990,7 @@ export default function FoodCourtScreen() {
                       </View>
 
                       <Text style={styles.dishCategoryMeta}>
+                        {item.stallName ? `${item.stallName} • ` : ''}
                         {item.category} • Prep: {item.prepTimeMinutes}m
                       </Text>
                       <Text style={styles.dishDesc} numberOfLines={2}>

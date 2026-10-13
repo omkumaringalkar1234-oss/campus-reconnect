@@ -151,8 +151,6 @@ export function TiltCard({
                   withAlpha('#FFFFFF', 0.3),
                   'transparent',
                 ]}
-                startPoint={{ x: 0, y: 0 }}
-                endPoint={{ x: 1, y: 0 }}
                 style={styles.shineGradient}
               />
             </Animated.View>

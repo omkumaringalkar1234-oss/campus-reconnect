@@ -102,9 +102,11 @@ export function GlassButton({
   }, [variant, inactive, shimmer]);
 
   const onPressIn = useCallback(() => {
+    // eslint-disable-next-line react-hooks/immutability
     press.value = withSpring(1, motion.press);
   }, [press]);
   const onPressOut = useCallback(() => {
+    // eslint-disable-next-line react-hooks/immutability
     press.value = withSpring(0, motion.press);
   }, [press]);
 
@@ -137,16 +139,12 @@ export function GlassButton({
         <>
           <LinearGradient
             colors={gradients.brand as unknown as string[]}
-            startPoint={{ x: 0, y: 0 }}
-            endPoint={{ x: 1, y: 1 }}
             style={StyleSheet.absoluteFill}
           />
           {/* Travelling specular highlight */}
           <Animated.View pointerEvents="none" style={[styles.shimmer, shimmerStyle]}>
             <LinearGradient
               colors={['transparent', 'rgba(255,255,255,0.55)', 'transparent']}
-              startPoint={{ x: 0, y: 0 }}
-              endPoint={{ x: 1, y: 0 }}
               style={styles.shimmerFill}
             />
           </Animated.View>

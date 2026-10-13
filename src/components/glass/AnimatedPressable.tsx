@@ -54,10 +54,12 @@ export function AnimatedPressable({
       <Pressable
         disabled={disabled}
         onPressIn={(e) => {
+          // eslint-disable-next-line react-hooks/immutability
           pressed.value = withSpring(1, motion.press);
           onPressIn?.(e);
         }}
         onPressOut={(e) => {
+          // eslint-disable-next-line react-hooks/immutability
           pressed.value = withSpring(0, motion.press);
           onPressOut?.(e);
         }}

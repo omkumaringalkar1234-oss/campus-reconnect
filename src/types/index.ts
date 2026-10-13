@@ -181,12 +181,25 @@ export interface FoodCourtPayoutConfig {
   updatedAt: string;
 }
 
-export type FoodCategory = 'All' | 'Popular' | 'Quick Bites' | 'Drinks' | 'Meals' | 'Snacks';
+export type FoodCategory =
+  | 'All'
+  | 'Popular'
+  | 'Quick Bites'
+  | 'Drinks'
+  | 'Meals'
+  | 'Snacks'
+  | 'South Indian'
+  | 'Chinese'
+  | 'Parathas & Rolls'
+  | 'Juices & Shakes'
+  | 'Burgers & Fast Food'
+  | string;
 
 export interface FoodItem {
   id: string;
   collegeId: string;
   foodCourtId: string;
+  stallName?: string;
   name: string;
   category: FoodCategory;
   description: string;
