@@ -141,14 +141,35 @@ export default function FoodCourtScreen() {
     { key: 'completed', label: 'Completed' },
   ];
 
+  const myFoodCourtId = profile?.assignedFoodCourtId || 'fc_jspm_main';
+  const myStallNumber = profile?.stallNumber;
+
   const loadCanteenData = async () => {
     const activeCollegeId = college?.id || 'col_jspm_tathawade';
     try {
-      const [ords, items, config] = await Promise.all([
+      const [allOrds, allItems, config] = await Promise.all([
         DataService.getOrders(activeCollegeId),
         DataService.getFoodItems(activeCollegeId, undefined, true),
-        DataService.getPayoutConfig(profile?.assignedFoodCourtId || 'fc_jspm_main'),
+        DataService.getPayoutConfig(myFoodCourtId),
       ]);
+
+      // Filter orders to this stall's foodCourtId or stallNumber
+      const ords = allOrds.filter((o) => {
+        if (o.foodCourtId === myFoodCourtId) return true;
+        if (myStallNumber && o.stallNumber === myStallNumber) return true;
+        // For stalls 1-4 (shared food court), also match generic fc_jspm_main
+        if (myStallNumber && myStallNumber >= 1 && myStallNumber <= 4 && o.foodCourtId === 'fc_jspm_main') return true;
+        return false;
+      });
+
+      // Filter menu items to this stall's foodCourtId or stallNumber
+      const items = allItems.filter((i) => {
+        if (i.foodCourtId === myFoodCourtId) return true;
+        if (myStallNumber && i.stallNumber === myStallNumber) return true;
+        // For stalls 1-4, also show items under fc_jspm_main
+        if (myStallNumber && myStallNumber >= 1 && myStallNumber <= 4 && i.foodCourtId === 'fc_jspm_main') return true;
+        return false;
+      });
 
       // Detect brand-new incoming orders in 'placed' status
       if (isInitialLoadRef.current) {
@@ -345,7 +366,9 @@ export default function FoodCourtScreen() {
     const newItem: FoodItem = {
       id: `food_${Date.now()}_${Math.random().toString(36).substring(2, 6)}`,
       collegeId: activeCollegeId,
-      foodCourtId: profile?.assignedFoodCourtId || 'fc_jspm_main',
+      foodCourtId: myFoodCourtId,
+      stallNumber: myStallNumber,
+      stallName: profile?.stallName,
       name: dishName.trim(),
       category: dishCategory,
       description: dishDesc.trim() || 'Freshly prepared at the campus food counter.',
@@ -480,14 +503,18 @@ export default function FoodCourtScreen() {
       <View style={styles.navBar}>
         <View style={styles.navLeft}>
           <View style={styles.badge}>
-            <Ionicons name="fast-food" size={16} color={CampusTheme.colors.background} />
+            <Text style={{ fontSize: 12, fontWeight: '900', color: CampusTheme.colors.background }}>
+              #{myStallNumber || '?'}
+            </Text>
           </View>
           <View>
-            <Text style={styles.navTitle}>FOOD COURT COUNTER</Text>
+            <Text style={styles.navTitle}>
+              {profile?.stallName || 'FOOD COURT COUNTER'}
+            </Text>
             <Text style={styles.navSub}>
-              {payoutConfig?.businessName || 'JSPM Food Court'} • Owner:{' '}
+              Stall #{myStallNumber || '?'} • Staff:{' '}
               <Text style={{ color: CampusTheme.colors.primary, fontWeight: '700' }}>
-                {payoutConfig?.accountHolderName || 'Suresh Patil'}
+                {profile?.name || 'Staff'}
               </Text>
             </Text>
           </View>

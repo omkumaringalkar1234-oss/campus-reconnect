@@ -1,4 +1,4 @@
-﻿import { Ionicons } from '@expo/vector-icons';
+import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
 import React, { useState, useEffect } from 'react';
 import {
@@ -223,7 +223,7 @@ export default function SuperAdminScreen() {
         <GlassSectionHeader
           title="Campus Management"
           action={
-            <GlassButton variant="primary" size="sm" leftIcon={<Ionicons name="add" size={16} color={Glass.bg} />} onPress={handleOpenAddModal}>
+            <GlassButton variant="primary" size="sm" leftIcon={<Ionicons name="add" size={16} color={Glass.bg} />} onPress={() => handleOpenAddModal()}>
               Add Admin
             </GlassButton>
           }
@@ -261,7 +261,7 @@ export default function SuperAdminScreen() {
                 <GlassButton
                   variant="secondary"
                   size="sm"
-                  onPress={handleOpenAddModal.bind(null, college.id)}
+                  onPress={() => handleOpenAddModal(college.id)}
                   style={{ flex: 1 }}
                 >
                   Add Admin
@@ -285,7 +285,7 @@ export default function SuperAdminScreen() {
         {/* COLLEGE ADMIN LIST */}
         <GlassSectionHeader
           title={`College Admin IDs ${filterCollegeId !== 'all' ? `· ${getCollegeForAdmin(filterCollegeId)?.shortName}` : ''}`}
-          count={filteredAdmins.length}
+          subtitle={`${filteredAdmins.length} configured`}
         />
 
         {loading ? (
@@ -295,7 +295,7 @@ export default function SuperAdminScreen() {
         ) : filteredAdmins.length === 0 ? (
           <GlassCard variant="default" style={styles.emptyCard}>
             <Text style={styles.emptyText}>No College Admins found.</Text>
-            <GlassButton variant="primary" size="md" onPress={handleOpenAddModal} style={{ marginTop: Glass.space.md }}>
+            <GlassButton variant="primary" size="md" onPress={() => handleOpenAddModal()} style={{ marginTop: Glass.space.md }}>
               Create First Admin
             </GlassButton>
           </GlassCard>
@@ -312,10 +312,10 @@ export default function SuperAdminScreen() {
                     <Text style={styles.adminEmail}>{admin.email}</Text>
                     <Text style={styles.adminDesignation}>{admin.designation}</Text>
                     <View style={styles.adminMetaRow}>
-                      <GlassBadge variant="purple" size="xs">
+                      <GlassBadge variant="purple" size="sm">
                         {getCollegeForAdmin(admin.collegeId)?.shortName || admin.collegeId}
                       </GlassBadge>
-                      <GlassBadge variant="teal" size="xs">
+                      <GlassBadge variant="teal" size="sm">
                         {admin.permissions?.length || 0} permissions
                       </GlassBadge>
                     </View>

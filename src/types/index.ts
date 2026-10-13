@@ -40,6 +40,8 @@ export interface UserProfile {
   // Staff specific
   designation?: string;
   assignedFoodCourtId?: string;
+  stallNumber?: number;
+  stallName?: string;
   subjectsTaught?: string[];
   isClassTeacher?: boolean;
   assignedDivision?: string;
@@ -53,6 +55,8 @@ export interface College {
   city: string;
   state: string;
   code: string;
+  domain?: string;
+  studentCount?: number;
   logoUrl?: string;
   tagline?: string;
   active: boolean;
@@ -162,6 +166,10 @@ export interface FoodCourt {
   active: boolean;
   openTime: string;
   closeTime: string;
+  stallNumber?: number;
+  ownerName?: string;
+  ownerPhone?: string;
+  upiVpa?: string;
 }
 
 export interface FoodCourtPayoutConfig {
@@ -173,6 +181,7 @@ export interface FoodCourtPayoutConfig {
   accountNumber: string;
   ifscCode: string;
   upiVpa: string;
+  stallNumber?: number;
   gatewayVendorId?: string; // Razorpay Route / Cashfree Vendor ID
   gatewayProvider: 'UPI_DIRECT' | 'RAZORPAY_ROUTE' | 'CASHFREE_SPLIT' | 'PHONEPE_PG';
   settlementSchedule: 'instant' | 'daily_t1' | 't_plus_1' | 't_plus_2';
@@ -199,6 +208,7 @@ export interface FoodItem {
   id: string;
   collegeId: string;
   foodCourtId: string;
+  stallNumber?: number;
   stallName?: string;
   name: string;
   category: FoodCategory;
@@ -248,6 +258,8 @@ export interface Order {
   orderNumber: string; // e.g. "#CC1027"
   collegeId: string;
   foodCourtId: string;
+  stallNumber?: number;
+  stallName?: string;
   studentUid: string;
   studentName: string;
   studentIdentifier?: string; // Roll number or email

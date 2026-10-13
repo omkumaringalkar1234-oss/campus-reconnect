@@ -107,6 +107,9 @@ export default function CollegeAdminScreen() {
   const [ownerUsername, setOwnerUsername] = useState('');
   const [ownerPassword, setOwnerPassword] = useState('');
   const [ownerPhone, setOwnerPhone] = useState('');
+  const [ownerStallNumber, setOwnerStallNumber] = useState('');
+  const [ownerStallName, setOwnerStallName] = useState('');
+  const [ownerShowPassword, setOwnerShowPassword] = useState(false);
 
   // 5. Add / Edit Faculty Modal
   const [showFacultyModal, setShowFacultyModal] = useState(false);
@@ -345,6 +348,9 @@ export default function CollegeAdminScreen() {
     setOwnerUsername('');
     setOwnerPassword('');
     setOwnerPhone('');
+    setOwnerStallNumber('');
+    setOwnerStallName('');
+    setOwnerShowPassword(false);
     setShowCanteenOwnerModal(true);
   };
 
@@ -355,6 +361,9 @@ export default function CollegeAdminScreen() {
     setOwnerUsername(owner.username || '');
     setOwnerPassword(owner.passwordHash || '');
     setOwnerPhone(owner.phone || '');
+    setOwnerStallNumber(owner.stallNumber ? String(owner.stallNumber) : '');
+    setOwnerStallName(owner.stallName || '');
+    setOwnerShowPassword(false);
     setShowCanteenOwnerModal(true);
   };
 
@@ -370,6 +379,8 @@ export default function CollegeAdminScreen() {
       return;
     }
 
+    const stallNum = ownerStallNumber.trim() ? parseInt(ownerStallNumber.trim(), 10) : undefined;
+
     try {
       if (editingOwner) {
         await DataService.updateCanteenOwner(
@@ -379,6 +390,8 @@ export default function CollegeAdminScreen() {
             username: ownerUsername.trim().toLowerCase(),
             passwordHash: ownerPassword.trim(),
             phone: ownerPhone.trim(),
+            stallNumber: stallNum,
+            stallName: ownerStallName.trim() || undefined,
           },
           'college_admin'
         );
@@ -390,7 +403,9 @@ export default function CollegeAdminScreen() {
             password: ownerPassword.trim(),
             phone: ownerPhone.trim(),
             collegeId: college.id,
-            assignedFoodCourtId: 'fc_jspm_main',
+            stallNumber: stallNum,
+            stallName: ownerStallName.trim() || undefined,
+            assignedFoodCourtId: stallNum ? `fc_stall_${stallNum}` : 'fc_jspm_main',
           },
           'college_admin'
         );
@@ -1052,9 +1067,9 @@ export default function CollegeAdminScreen() {
           <View style={styles.section}>
             <View style={styles.rowBetween}>
               <View style={{ flex: 1, paddingRight: 10 }}>
-                <Text style={styles.sectionTitle}>Food Court Owners & Access</Text>
+                <Text style={styles.sectionTitle}>Food Court Staff IDs & Access</Text>
                 <Text style={styles.sectionSub}>
-                  Create, view, and manage canteen owner login credentials (ID, password, name, and mobile number).
+                  Stalls 1–4 share the Central Food Court. Stalls 5–10 are individual stores. Each staff can manage their menu, availability, and accept orders.
                 </Text>
               </View>
               <Pressable
@@ -1062,41 +1077,67 @@ export default function CollegeAdminScreen() {
                 onPress={handleOpenAddCanteenOwner}
               >
                 <Ionicons name="person-add" size={16} color={CampusTheme.colors.background} />
-                <Text style={styles.addSpotBtnText}>+ Add Canteen Owner</Text>
+                <Text style={styles.addSpotBtnText}>+ Add Staff</Text>
               </Pressable>
             </View>
 
+            {/* Stall type legend */}
+            <View style={{ flexDirection: 'row', gap: 10, marginTop: 10, marginBottom: 4, flexWrap: 'wrap' }}>
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}>
+                <View style={{ width: 10, height: 10, borderRadius: 5, backgroundColor: '#22C55E' }} />
+                <Text style={{ color: CampusTheme.colors.textMuted, fontSize: 11 }}>Central Food Court (Stalls 1–4)</Text>
+              </View>
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}>
+                <View style={{ width: 10, height: 10, borderRadius: 5, backgroundColor: CampusTheme.colors.primary }} />
+                <Text style={{ color: CampusTheme.colors.textMuted, fontSize: 11 }}>Individual Stalls (5–10)</Text>
+              </View>
+            </View>
+
             <View style={styles.listContainer}>
-              {canteenOwners.map((owner) => {
+              {[...canteenOwners]
+                .sort((a, b) => (a.stallNumber || 999) - (b.stallNumber || 999))
+                .map((owner) => {
                 const showPass = showPasswordMap[owner.uid];
+                const stallNum = owner.stallNumber;
+                const isFoodCourt = stallNum && stallNum >= 1 && stallNum <= 4;
+                const stallColor = isFoodCourt ? '#22C55E' : CampusTheme.colors.primary;
                 return (
-                  <View key={owner.uid} style={styles.canteenOwnerCard}>
+                  <View key={owner.uid} style={[styles.canteenOwnerCard, { borderLeftWidth: 3, borderLeftColor: stallColor }]}>
                     <View style={styles.ownerHeaderRow}>
-                      <View style={styles.ownerIconBox}>
-                        <Ionicons name="fast-food" size={22} color={CampusTheme.colors.primary} />
-                      </View>
-                      <View style={{ flex: 1 }}>
-                        <Text style={styles.ownerName}>{owner.name}</Text>
-                        <Text style={styles.ownerSub}>
-                          {owner.designation || 'Food Court Owner'} • {owner.assignedFoodCourtId || 'Central Food Court'}
+                      <View style={[styles.ownerIconBox, { backgroundColor: isFoodCourt ? 'rgba(34,197,94,0.15)' : 'rgba(196,170,255,0.15)' }]}>
+                        <Text style={{ fontSize: 14, fontWeight: '800', color: stallColor }}>
+                          #{stallNum || '?'}
                         </Text>
                       </View>
-                      <View style={styles.activeTag}>
-                        <Text style={styles.activeTagText}>Active Licensee</Text>
+                      <View style={{ flex: 1 }}>
+                        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
+                          <Text style={styles.ownerName}>{owner.name}</Text>
+                          <View style={{ backgroundColor: isFoodCourt ? 'rgba(34,197,94,0.15)' : 'rgba(196,170,255,0.12)', borderRadius: 8, paddingHorizontal: 7, paddingVertical: 2 }}>
+                            <Text style={{ color: stallColor, fontSize: 10, fontWeight: '700' }}>
+                              {isFoodCourt ? '🏬 Food Court' : '🏪 Individual'}
+                            </Text>
+                          </View>
+                        </View>
+                        <Text style={styles.ownerSub}>
+                          {owner.stallName || owner.designation || 'Food Court Staff'}
+                        </Text>
+                      </View>
+                      <View style={[styles.activeTag, { backgroundColor: 'rgba(34,197,94,0.15)' }]}>
+                        <Text style={[styles.activeTagText, { color: '#22C55E' }]}>Active</Text>
                       </View>
                     </View>
 
                     {/* Credentials Info Grid */}
                     <View style={styles.credentialsGrid}>
                       <View style={styles.credRow}>
-                        <Text style={styles.credLabel}>Login ID / Username:</Text>
-                        <Text style={styles.credValue}>{owner.username || owner.email}</Text>
+                        <Text style={styles.credLabel}>Login ID:</Text>
+                        <Text style={[styles.credValue, { fontFamily: 'monospace' }]}>{owner.username || owner.email}</Text>
                       </View>
 
                       <View style={styles.credRow}>
                         <Text style={styles.credLabel}>Password:</Text>
                         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-                          <Text style={styles.credValue}>
+                          <Text style={[styles.credValue, { fontFamily: 'monospace' }]}>
                             {showPass ? owner.passwordHash || '••••••••' : '••••••••'}
                           </Text>
                           <Pressable
@@ -1111,19 +1152,26 @@ export default function CollegeAdminScreen() {
                             <Ionicons
                               name={showPass ? 'eye-off' : 'eye'}
                               size={16}
-                              color={CampusTheme.colors.primary}
+                              color={stallColor}
                             />
                           </Pressable>
                         </View>
                       </View>
 
                       <View style={styles.credRow}>
-                        <Text style={styles.credLabel}>Mobile Number:</Text>
+                        <Text style={styles.credLabel}>Mobile:</Text>
                         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-                          <Ionicons name="call" size={13} color={CampusTheme.colors.primary} />
-                          <Text style={styles.credValue}>{owner.phone || 'Not configured'}</Text>
+                          <Ionicons name="call" size={13} color={stallColor} />
+                          <Text style={styles.credValue}>{owner.phone || 'Not set'}</Text>
                         </View>
                       </View>
+
+                      {owner.assignedFoodCourtId && (
+                        <View style={styles.credRow}>
+                          <Text style={styles.credLabel}>Court ID:</Text>
+                          <Text style={[styles.credValue, { color: CampusTheme.colors.textMuted, fontSize: 11 }]}>{owner.assignedFoodCourtId}</Text>
+                        </View>
+                      )}
                     </View>
 
                     {/* Action buttons */}
@@ -1133,14 +1181,29 @@ export default function CollegeAdminScreen() {
                         onPress={() => handleOpenEditCanteenOwner(owner)}
                       >
                         <Ionicons name="create-outline" size={14} color={CampusTheme.colors.primary} />
-                        <Text style={styles.editActionBtnText}>Edit Details</Text>
+                        <Text style={styles.editActionBtnText}>Edit</Text>
+                      </Pressable>
+                      <Pressable
+                        style={[styles.editActionBtn, { borderColor: 'rgba(34,197,94,0.3)' }]}
+                        onPress={() => {
+                          const cred = `Stall #${stallNum || '?'} - ${owner.stallName || owner.name}\nLogin ID: ${owner.username}\nPassword: ${owner.passwordHash || 'Password@123'}\nPhone: ${owner.phone || 'N/A'}`;
+                          if (Platform.OS === 'web' && typeof navigator !== 'undefined' && navigator.clipboard) {
+                            navigator.clipboard.writeText(cred);
+                            alert(`Credentials copied for ${owner.name}!`);
+                          } else {
+                            alert(cred);
+                          }
+                        }}
+                      >
+                        <Ionicons name="copy-outline" size={14} color="#22C55E" />
+                        <Text style={[styles.editActionBtnText, { color: '#22C55E' }]}>Copy</Text>
                       </Pressable>
                       <Pressable
                         style={styles.deleteActionBtn}
                         onPress={() => handleDeleteCanteenOwner(owner.uid)}
                       >
                         <Ionicons name="trash-outline" size={14} color={CampusTheme.colors.danger} />
-                        <Text style={styles.deleteActionBtnText}>Delete ID</Text>
+                        <Text style={styles.deleteActionBtnText}>Delete</Text>
                       </Pressable>
                     </View>
                   </View>
@@ -1150,7 +1213,7 @@ export default function CollegeAdminScreen() {
               {canteenOwners.length === 0 && (
                 <View style={styles.emptyBox}>
                   <Ionicons name="fast-food-outline" size={32} color={CampusTheme.colors.textMuted} />
-                  <Text style={styles.emptyText}>No food court owners configured yet.</Text>
+                  <Text style={styles.emptyText}>No food court staff configured yet.</Text>
                 </View>
               )}
             </View>
@@ -1214,8 +1277,8 @@ export default function CollegeAdminScreen() {
                         <View style={{ flex: 1 }}>
                           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
                             <Text style={styles.itemName}>{std.name}</Text>
-                            <View style={[styles.activeStatusPill, { backgroundColor: 'rgba(167,139,250,0.2)' }]}>
-                              <Text style={[styles.activeStatusText, { color: '#C4AAFF' }]}>PRN: {prn}</Text>
+                            <View style={[styles.activeTag, { backgroundColor: 'rgba(167,139,250,0.2)' }]}>
+                              <Text style={[styles.activeTagText, { color: '#C4AAFF' }]}>PRN: {prn}</Text>
                             </View>
                           </View>
                           <Text style={styles.itemMeta}>
@@ -1225,7 +1288,7 @@ export default function CollegeAdminScreen() {
                       </View>
 
                       {/* Credentials Display */}
-                      <View style={styles.credBox}>
+                      <View style={styles.credentialsGrid}>
                         <View style={styles.credRow}>
                           <Text style={styles.credLabel}>Login Email / ID:</Text>
                           <Text style={styles.credValue}>{std.email || `${prn}@jspm.edu`}</Text>
@@ -2001,15 +2064,34 @@ export default function CollegeAdminScreen() {
             <View style={styles.modalCard}>
               <View style={styles.modalTop}>
                 <Text style={styles.modalHeading}>
-                  {editingOwner ? 'Edit Canteen Owner' : 'Add Canteen Owner ID'}
+                  {editingOwner ? '✏️ Edit Food Court Staff' : '➕ Add Food Court Staff ID'}
                 </Text>
                 <Pressable onPress={() => setShowCanteenOwnerModal(false)}>
                   <Ionicons name="close" size={24} color={CampusTheme.colors.textMuted} />
                 </Pressable>
               </View>
 
-              <ScrollView style={{ maxHeight: 420 }}>
-                <Text style={styles.inputLabel}>Full Name *</Text>
+              <ScrollView style={{ maxHeight: 500 }}>
+                <Text style={styles.inputLabel}>Stall Number (1–10)</Text>
+                <TextInput
+                  style={styles.textInput}
+                  placeholder="e.g. 1, 2, 3... (stalls 1-4 = Food Court, 5-10 = Individual)"
+                  placeholderTextColor={CampusTheme.colors.textDim}
+                  keyboardType="numeric"
+                  value={ownerStallNumber}
+                  onChangeText={setOwnerStallNumber}
+                />
+
+                <Text style={styles.inputLabel}>Stall Name</Text>
+                <TextInput
+                  style={styles.textInput}
+                  placeholder="e.g. Café Kiyansh, Shayani Juice Senter..."
+                  placeholderTextColor={CampusTheme.colors.textDim}
+                  value={ownerStallName}
+                  onChangeText={setOwnerStallName}
+                />
+
+                <Text style={styles.inputLabel}>Staff Full Name *</Text>
                 <TextInput
                   style={styles.textInput}
                   placeholder="e.g. Suresh Patil"
@@ -2021,7 +2103,7 @@ export default function CollegeAdminScreen() {
                 <Text style={styles.inputLabel}>Login ID / Username *</Text>
                 <TextInput
                   style={styles.textInput}
-                  placeholder="e.g. suresh_canteen"
+                  placeholder="e.g. store1, store2, store3..."
                   placeholderTextColor={CampusTheme.colors.textDim}
                   autoCapitalize="none"
                   value={ownerUsername}
@@ -2029,13 +2111,27 @@ export default function CollegeAdminScreen() {
                 />
 
                 <Text style={styles.inputLabel}>Password * (Min 6 characters)</Text>
-                <TextInput
-                  style={styles.textInput}
-                  placeholder="Enter secure password"
-                  placeholderTextColor={CampusTheme.colors.textDim}
-                  value={ownerPassword}
-                  onChangeText={setOwnerPassword}
-                />
+                <View style={{ position: 'relative' }}>
+                  <TextInput
+                    style={styles.textInput}
+                    placeholder="Enter secure password"
+                    placeholderTextColor={CampusTheme.colors.textDim}
+                    secureTextEntry={!ownerShowPassword}
+                    value={ownerPassword}
+                    onChangeText={setOwnerPassword}
+                  />
+                  <Pressable
+                    onPress={() => setOwnerShowPassword((v) => !v)}
+                    style={{ position: 'absolute', right: 14, top: 14 }}
+                    hitSlop={8}
+                  >
+                    <Ionicons
+                      name={ownerShowPassword ? 'eye-off' : 'eye'}
+                      size={18}
+                      color={CampusTheme.colors.textMuted}
+                    />
+                  </Pressable>
+                </View>
 
                 <Text style={styles.inputLabel}>Mobile Number *</Text>
                 <TextInput
@@ -2046,12 +2142,22 @@ export default function CollegeAdminScreen() {
                   value={ownerPhone}
                   onChangeText={setOwnerPhone}
                 />
+
+                {ownerStallNumber.trim() && (
+                  <View style={{ backgroundColor: 'rgba(34,197,94,0.08)', borderRadius: 10, padding: 10, marginTop: 4 }}>
+                    <Text style={{ color: '#22C55E', fontSize: 12, fontWeight: '600' }}>
+                      {parseInt(ownerStallNumber) >= 1 && parseInt(ownerStallNumber) <= 4
+                        ? '🏬 This staff will be part of the Central Food Court (Stalls 1-4)'
+                        : '🏪 This staff will manage an Individual Store'}
+                    </Text>
+                  </View>
+                )}
               </ScrollView>
 
               <Pressable style={styles.saveSpotBtn} onPress={handleSaveCanteenOwner}>
                 <Ionicons name="checkmark-circle" size={18} color="#0D1411" />
                 <Text style={styles.saveSpotBtnText}>
-                  {editingOwner ? 'Save Owner Updates' : 'Create Canteen Owner'}
+                  {editingOwner ? 'Save Changes' : 'Create Staff ID'}
                 </Text>
               </Pressable>
             </View>
@@ -2968,7 +3074,7 @@ const styles = StyleSheet.create({
   },
   filterPillActive: {
     backgroundColor: '#9B5CFF',
-    bordercolor: '#C4AAFF',
+    borderColor: '#C4AAFF',
   },
   filterPillText: {
     fontSize: 11,
@@ -3185,7 +3291,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 8,
     paddingVertical: 2,
     borderWidth: 1,
-    bordercolor: '#C4AAFF',
+    borderColor: '#C4AAFF',
   },
   classTeacherBadgeText: {
     fontSize: 9,
@@ -3348,7 +3454,7 @@ const styles = StyleSheet.create({
   },
   powerToggleBtnActive: {
     backgroundColor: '#9B5CFF',
-    bordercolor: '#C4AAFF',
+    borderColor: '#C4AAFF',
   },
   powerToggleText: {
     fontSize: 11,
@@ -3370,7 +3476,7 @@ const styles = StyleSheet.create({
   },
   roleChoiceBtnActive: {
     backgroundColor: '#9B5CFF',
-    bordercolor: '#C4AAFF',
+    borderColor: '#C4AAFF',
   },
   roleChoiceText: {
     fontSize: 12,
@@ -3437,7 +3543,7 @@ const styles = StyleSheet.create({
   },
   choiceChipActive: {
     backgroundColor: '#9B5CFF',
-    bordercolor: '#C4AAFF',
+    borderColor: '#C4AAFF',
   },
   choiceChipText: {
     fontSize: 11,
