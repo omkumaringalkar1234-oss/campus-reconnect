@@ -605,9 +605,6 @@ export default function CanteenScreen() {
                     </View>
 
                     <Text style={styles.foodName}>{item.name}</Text>
-                    <Text style={styles.foodDesc} numberOfLines={2}>
-                      {item.description}
-                    </Text>
 
                     <View style={styles.foodBottomRow}>
                       <Text style={styles.foodPrice}>₹{item.price}</Text>

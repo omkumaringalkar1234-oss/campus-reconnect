@@ -19,7 +19,6 @@ import {
     SchedulePrefs,
 } from '@/components/schedule-onboarding-wizard';
 import { Spatial360Viewer } from '@/components/spatial-360-viewer';
-import { AcademicCalendarModal } from '@/components/academic-calendar-view';
 import { CampusContactsModal } from '@/components/campus-contacts-modal';
 import { CourseCatalogModal } from '@/components/course-catalog-modal';
 import { LostFoundModal } from '@/components/lost-found-modal';
@@ -97,7 +96,6 @@ export default function StudentHomeScreen() {
   const [selectedNotice, setSelectedNotice] = useState<Notice | null>(null);
   const [active360Modal, setActive360Modal] = useState<Campus360Location | null>(null);
   const [schedulePrefs, setSchedulePrefs] = useState<SchedulePrefs | null>(null);
-  const [showCalendarModal, setShowCalendarModal] = useState(false);
   const [showContactsModal, setShowContactsModal] = useState(false);
   const [showCatalogModal, setShowCatalogModal] = useState(false);
   const [showLostFoundModal, setShowLostFoundModal] = useState(false);
@@ -453,15 +451,6 @@ export default function StudentHomeScreen() {
           contentContainerStyle={{ gap: 10, paddingBottom: 16 }}
         >
           <QuickActionPill
-            icon={<Ionicons name="calendar" size={22} color={glass.purple} />}
-            label="Almanac"
-            subLabel="Exams & Dates"
-            color={glass.purple}
-            onPress={() => setShowCalendarModal(true)}
-            styles={styles}
-          />
-
-          <QuickActionPill
             icon={<Ionicons name="call" size={22} color={glass.tealBright} />}
             label="Contacts"
             subLabel="Helplines & TPO"
@@ -700,12 +689,6 @@ export default function StudentHomeScreen() {
         location={active360Modal}
         allLocations={SEED_360_LOCATIONS}
         onClose={() => setActive360Modal(null)}
-      />
-
-      {/* ACADEMIC CALENDAR & HOLIDAYS MODAL */}
-      <AcademicCalendarModal
-        visible={showCalendarModal}
-        onClose={() => setShowCalendarModal(false)}
       />
 
       {/* CAMPUS CONTACTS MODAL */}
