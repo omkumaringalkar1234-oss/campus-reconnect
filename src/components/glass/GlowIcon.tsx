@@ -8,7 +8,7 @@
 
 import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
-import React, { useEffect } from 'react';
+import { useEffect } from 'react';
 import { StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
 import Animated, {
   cancelAnimation,
@@ -107,8 +107,8 @@ export function GlowIcon({
         >
           <LinearGradient
             colors={[withAlpha(color, dimmed ? 0.1 : 0.3), withAlpha(color, 0.05)]}
-            startPoint={{ x: 0, y: 0 }}
-            endPoint={{ x: 1, y: 1 }}
+            start={{ x: 0, y: 0 }}
+            end={{ x: 1, y: 1 }}
             style={StyleSheet.absoluteFill}
           />
           <Ionicons

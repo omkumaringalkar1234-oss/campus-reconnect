@@ -1,5 +1,5 @@
 import { Ionicons } from '@expo/vector-icons';
-import React, { useState, useMemo } from 'react';
+import { useMemo, useState } from 'react';
 import {
   Modal,
   Pressable,
@@ -10,7 +10,8 @@ import {
   View,
 } from 'react-native';
 
-import { Glass } from '@/constants/glass-theme';
+import { GlassTheme } from '@/constants/glass-theme';
+import { useAppTheme } from '@/context/theme-context';
 import {
   RSCOE_FY_COURSES,
   SubjectCatalogItem,
@@ -27,6 +28,8 @@ export function CourseCatalogModal({
   onClose,
   initialQuery = '',
 }: CourseCatalogModalProps) {
+  const { glass } = useAppTheme();
+  const styles = useMemo(() => createStyles(glass), [glass]);
   const [searchQuery, setSearchQuery] = useState(initialQuery);
   const [typeFilter, setTypeFilter] = useState<'All' | 'Theory' | 'Practical'>('All');
   const [selectedCourse, setSelectedCourse] = useState<SubjectCatalogItem | null>(null);
@@ -53,29 +56,29 @@ export function CourseCatalogModal({
           <View style={styles.headerRow}>
             <View>
               <View style={styles.titleRow}>
-                <Ionicons name="book" size={22} color={Glass.purple} />
+                <Ionicons name="book" size={22} color={glass.purple} />
                 <Text style={styles.titleText}>Subject & Syllabus Catalog</Text>
               </View>
               <Text style={styles.subtitleText}>F.Y. B.Tech · Pattern 2025 Autonomous Curriculum</Text>
             </View>
             <Pressable onPress={onClose} style={styles.closeBtn}>
-              <Ionicons name="close" size={20} color={Glass.text} />
+              <Ionicons name="close" size={20} color={glass.text} />
             </Pressable>
           </View>
 
           {/* Search Bar */}
           <View style={styles.searchBar}>
-            <Ionicons name="search" size={16} color={Glass.textMuted} />
+            <Ionicons name="search" size={16} color={glass.textMuted} />
             <TextInput
               style={styles.searchInput}
               placeholder="Search by code (e.g. ES1301T) or name..."
-              placeholderTextColor={Glass.textDim}
+              placeholderTextColor={glass.textDim}
               value={searchQuery}
               onChangeText={setSearchQuery}
             />
             {searchQuery.length > 0 && (
               <Pressable onPress={() => setSearchQuery('')}>
-                <Ionicons name="close-circle" size={16} color={Glass.textMuted} />
+                <Ionicons name="close-circle" size={16} color={glass.textMuted} />
               </Pressable>
             )}
           </View>
@@ -124,7 +127,7 @@ export function CourseCatalogModal({
                     <Text
                       style={[
                         styles.typeText,
-                        { color: c.type === 'Theory' ? Glass.purple : Glass.tealBright },
+                        { color: c.type === 'Theory' ? glass.purple : glass.tealBright },
                       ]}
                     >
                       {c.type}
@@ -139,11 +142,11 @@ export function CourseCatalogModal({
 
                 <View style={styles.cardMetricsRow}>
                   <View style={styles.metricItem}>
-                    <Ionicons name="star-outline" size={13} color={Glass.gold} />
+                    <Ionicons name="star-outline" size={13} color={glass.gold} />
                     <Text style={styles.metricText}>{c.credits} Credits</Text>
                   </View>
                   <View style={styles.metricItem}>
-                    <Ionicons name="pie-chart-outline" size={13} color={Glass.purple} />
+                    <Ionicons name="pie-chart-outline" size={13} color={glass.purple} />
                     <Text style={styles.metricText}>Max {c.maxMarks} Marks</Text>
                   </View>
                 </View>
@@ -178,18 +181,18 @@ export function CourseCatalogModal({
   );
 }
 
-const styles = StyleSheet.create({
+const createStyles = (glass: GlassTheme) => StyleSheet.create({
   backdrop: {
     flex: 1,
-    backgroundColor: 'rgba(0, 0, 0, 0.75)',
+    backgroundColor: glass.bgModal,
     justifyContent: 'flex-end',
   },
   sheetContainer: {
-    backgroundColor: '#0F0318',
+    backgroundColor: glass.bgElevated,
     borderTopLeftRadius: 28,
     borderTopRightRadius: 28,
     borderWidth: 1,
-    borderColor: 'rgba(196,170,255,0.25)',
+    borderColor: glass.borderPurple,
     maxHeight: '92%',
     minHeight: '75%',
     paddingTop: 18,
@@ -209,29 +212,29 @@ const styles = StyleSheet.create({
   titleText: {
     fontSize: 18,
     fontWeight: '700',
-    color: Glass.text,
+    color: glass.text,
     fontFamily: 'SpaceGrotesk_700Bold',
   },
   subtitleText: {
     fontSize: 11,
-    color: Glass.textMuted,
+    color: glass.textMuted,
     marginTop: 2,
   },
   closeBtn: {
     width: 36,
     height: 36,
     borderRadius: 18,
-    backgroundColor: 'rgba(255, 255, 255, 0.08)',
+    backgroundColor: glass.bgLayer,
     alignItems: 'center',
     justifyContent: 'center',
   },
   searchBar: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: 'rgba(255, 255, 255, 0.06)',
+    backgroundColor: glass.bgInput,
     borderRadius: 12,
     borderWidth: 1,
-    borderColor: Glass.border,
+    borderColor: glass.border,
     paddingHorizontal: 12,
     paddingVertical: 8,
     gap: 8,
@@ -239,7 +242,7 @@ const styles = StyleSheet.create({
   },
   searchInput: {
     flex: 1,
-    color: Glass.text,
+    color: glass.text,
     fontSize: 13,
   },
   typeFilterRow: {
@@ -251,37 +254,37 @@ const styles = StyleSheet.create({
     paddingVertical: 6,
     paddingHorizontal: 14,
     borderRadius: 20,
-    backgroundColor: 'rgba(255, 255, 255, 0.04)',
+    backgroundColor: glass.bgLayer,
     borderWidth: 1,
-    borderColor: Glass.border,
+    borderColor: glass.border,
   },
   typeBtnActive: {
-    backgroundColor: Glass.purpleDim,
-    borderColor: Glass.purple,
+    backgroundColor: glass.purpleDim,
+    borderColor: glass.purple,
   },
   typeBtnText: {
     fontSize: 12,
-    color: Glass.textSub,
+    color: glass.textSub,
     fontWeight: '600',
   },
   typeBtnTextActive: {
-    color: Glass.purpleBright,
+    color: glass.purpleBright,
     fontWeight: '700',
   },
   listScroll: {
     flex: 1,
   },
   courseCard: {
-    backgroundColor: 'rgba(255, 255, 255, 0.04)',
+    backgroundColor: glass.bgCard,
     borderWidth: 1,
-    borderColor: Glass.border,
+    borderColor: glass.border,
     borderRadius: 16,
     padding: 14,
     marginBottom: 10,
   },
   courseCardActive: {
-    borderColor: 'rgba(196, 170, 255, 0.45)',
-    backgroundColor: 'rgba(196, 170, 255, 0.06)',
+    borderColor: glass.borderActive,
+    backgroundColor: glass.purpleDim,
   },
   cardTopRow: {
     flexDirection: 'row',
@@ -290,7 +293,7 @@ const styles = StyleSheet.create({
     marginBottom: 6,
   },
   codeBadge: {
-    backgroundColor: 'rgba(196, 170, 255, 0.15)',
+    backgroundColor: glass.purpleDim,
     paddingHorizontal: 8,
     paddingVertical: 3,
     borderRadius: 6,
@@ -298,7 +301,7 @@ const styles = StyleSheet.create({
   codeText: {
     fontSize: 11,
     fontWeight: '800',
-    color: Glass.purple,
+    color: glass.purple,
     letterSpacing: 0.5,
   },
   typeBadge: {
@@ -313,11 +316,11 @@ const styles = StyleSheet.create({
   courseName: {
     fontSize: 15,
     fontWeight: '700',
-    color: Glass.text,
+    color: glass.text,
   },
   shortAbbr: {
     fontSize: 11,
-    color: Glass.textMuted,
+    color: glass.textMuted,
     marginTop: 2,
   },
   cardMetricsRow: {
@@ -327,7 +330,7 @@ const styles = StyleSheet.create({
     marginTop: 10,
     paddingTop: 8,
     borderTopWidth: 1,
-    borderTopColor: 'rgba(255, 255, 255, 0.06)',
+    borderTopColor: glass.borderSubtle,
   },
   metricItem: {
     flexDirection: 'row',
@@ -336,29 +339,29 @@ const styles = StyleSheet.create({
   },
   metricText: {
     fontSize: 12,
-    color: Glass.textSub,
+    color: glass.textSub,
     fontWeight: '600',
   },
   expandedBox: {
     marginTop: 12,
     paddingTop: 10,
     borderTopWidth: 1,
-    borderTopColor: 'rgba(196, 170, 255, 0.15)',
+    borderTopColor: glass.borderPurple,
   },
   descWrap: {
-    backgroundColor: 'rgba(255, 255, 255, 0.03)',
+    backgroundColor: glass.bgLayer,
     borderRadius: 10,
     padding: 10,
   },
   descLabel: {
     fontSize: 11,
     fontWeight: '700',
-    color: Glass.purple,
+    color: glass.purple,
     marginBottom: 3,
   },
   descBody: {
     fontSize: 12,
-    color: Glass.textSub,
+    color: glass.textSub,
     lineHeight: 17,
   },
   branchesRow: {
@@ -368,13 +371,13 @@ const styles = StyleSheet.create({
     marginTop: 4,
   },
   branchTag: {
-    backgroundColor: 'rgba(255, 255, 255, 0.06)',
+    backgroundColor: glass.bgLayer,
     paddingHorizontal: 7,
     paddingVertical: 3,
     borderRadius: 6,
   },
   branchTagText: {
     fontSize: 10,
-    color: Glass.textSub,
+    color: glass.textSub,
   },
 });

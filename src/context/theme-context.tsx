@@ -2,15 +2,15 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import React, { createContext, useContext, useState, useEffect } from 'react';
 import { Platform } from 'react-native';
 
-import { Glass } from '@/constants/glass-theme';
+import { GlassDark, GlassLight, GlassTheme } from '@/constants/glass-theme';
 
-export type ThemeMode = 'dark'; // Glass theme is dark-only
+export type ThemeMode = 'dark' | 'light';
 
 export interface ThemeContextType {
   theme: ThemeMode;
   isDark: boolean;
-  colors: typeof Glass;
-  glass: typeof Glass;
+  colors: GlassTheme;
+  glass: GlassTheme;
   toggleTheme: () => void;
   setTheme: (mode: ThemeMode) => void;
 }
@@ -20,17 +20,59 @@ const STORAGE_KEY = 'cc_theme_mode';
 const ThemeContext = createContext<ThemeContextType>({
   theme: 'dark',
   isDark: true,
-  colors: Glass,
-  glass: Glass,
+  colors: GlassDark,
+  glass: GlassDark,
   toggleTheme: () => {},
   setTheme: () => {},
 });
 
-export function AppThemeProvider({ children }: { children: React.ReactNode }) {
-  const [theme, setThemeState] = useState<ThemeMode>('dark');
+function getInitialWebTheme(): ThemeMode {
+  if (Platform.OS === 'web' && typeof window !== 'undefined' && window.localStorage) {
+    try {
+      const saved = window.localStorage.getItem(STORAGE_KEY);
+      if (saved === 'light' || saved === 'dark') {
+        return saved;
+      }
+    } catch {}
+  }
+  return 'dark';
+}
 
-  // Load saved theme on mount
+function syncDomTheme(mode: ThemeMode) {
+  if (Platform.OS === 'web' && typeof document !== 'undefined') {
+    const root = document.documentElement;
+    const body = document.body;
+    const appRoot = document.getElementById('root');
+    const isDark = mode === 'dark';
+    const bg = isDark ? GlassDark.bg : GlassLight.bg;
+    const text = isDark ? GlassDark.text : GlassLight.text;
+
+    root.classList.toggle('dark-theme', isDark);
+    root.classList.toggle('light-theme', !isDark);
+    body.classList.toggle('dark-theme', isDark);
+    body.classList.toggle('light-theme', !isDark);
+    root.setAttribute('data-theme', mode);
+    root.style.backgroundColor = bg;
+    body.style.backgroundColor = bg;
+    body.style.color = text;
+    if (appRoot) {
+      appRoot.style.backgroundColor = bg;
+      appRoot.style.color = text;
+    }
+  }
+}
+
+export function AppThemeProvider({ children }: { children: React.ReactNode }) {
+  const [theme, setThemeState] = useState<ThemeMode>(getInitialWebTheme);
+
+  const applyTheme = (mode: ThemeMode) => {
+    setThemeState(mode);
+    syncDomTheme(mode);
+  };
+
+  // Sync DOM and load saved AsyncStorage theme on mount
   useEffect(() => {
+    syncDomTheme(theme);
     (async () => {
       try {
         let saved: string | null = null;
@@ -40,7 +82,7 @@ export function AppThemeProvider({ children }: { children: React.ReactNode }) {
           saved = await AsyncStorage.getItem(STORAGE_KEY);
         }
 
-        if (saved === 'dark') {
+        if (saved === 'dark' || saved === 'light') {
           applyTheme(saved as ThemeMode);
         }
       } catch (e) {
@@ -48,21 +90,6 @@ export function AppThemeProvider({ children }: { children: React.ReactNode }) {
       }
     })();
   }, []);
-
-  const applyTheme = (mode: ThemeMode) => {
-    setThemeState(mode);
-
-    // Apply HTML classes on web
-    if (Platform.OS === 'web' && typeof document !== 'undefined') {
-      const root = document.documentElement;
-      const body = document.body;
-      root.classList.add('dark-theme');
-      root.classList.remove('light-theme');
-      body.classList.add('dark-theme');
-      body.classList.remove('light-theme');
-      root.setAttribute('data-theme', 'dark');
-    }
-  };
 
   const setTheme = async (mode: ThemeMode) => {
     applyTheme(mode);
@@ -75,19 +102,20 @@ export function AppThemeProvider({ children }: { children: React.ReactNode }) {
   };
 
   const toggleTheme = () => {
-    // Glass theme is dark-only, but keep the function for compatibility
-    setTheme('dark');
+    const nextMode = theme === 'dark' ? 'light' : 'dark';
+    setTheme(nextMode);
   };
 
-  const isDark = true; // Glass theme is always dark
+  const isDark = theme === 'dark';
+  const currentGlass = isDark ? GlassDark : GlassLight;
 
   return (
     <ThemeContext.Provider
       value={{
         theme,
         isDark,
-        colors: Glass,
-        glass: Glass,
+        colors: currentGlass,
+        glass: currentGlass,
         toggleTheme,
         setTheme,
       }}

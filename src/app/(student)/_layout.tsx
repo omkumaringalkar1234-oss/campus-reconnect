@@ -3,7 +3,6 @@ import { Tabs } from 'expo-router';
 import React from 'react';
 import { StyleSheet, View, Platform } from 'react-native';
 
-import { Glass } from '@/constants/glass-theme';
 import { useAppTheme } from '@/context/theme-context';
 
 export default function StudentTabLayout() {
@@ -14,7 +13,7 @@ export default function StudentTabLayout() {
       screenOptions={{
         headerShown: false,
         tabBarStyle: [
-          styles.tabBar,
+          styles.tabBar as any,
           {
             backgroundColor: glass.bgElevated,
             borderTopColor: glass.border,
@@ -138,18 +137,10 @@ export default function StudentTabLayout() {
 
 const styles = StyleSheet.create({
   tabBar: {
-    backgroundColor: Glass.bgElevated,
     borderTopWidth: 1,
-    borderTopColor: Glass.border,
     height: Platform.OS === 'ios' ? 92 : 76,
     paddingTop: 10,
     paddingBottom: Platform.OS === 'ios' ? 32 : 12,
-    ...Platform.select({
-      web: {
-        backdropFilter: Glass.blur.heavy,
-        WebkitBackdropFilter: Glass.blur.heavy,
-      },
-    }),
   },
   tabLabel: {
     fontSize: 10,

@@ -1,6 +1,6 @@
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
-import React, { useState, useEffect } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   Modal,
   Pressable,
@@ -10,19 +10,16 @@ import {
   TextInput,
   View,
   ActivityIndicator,
-  Linking,
   Platform,
-  Image,
   Alert,
 } from 'react-native';
 
-import { Glass } from '@/constants/glass-theme';
+import { GlassTheme } from '@/constants/glass-theme';
 import { useAuth } from '@/context/auth-context';
 import { useAppTheme } from '@/context/theme-context';
-import { DataService } from '@/services/data-service';
-import { PaymentService } from '@/services/payment-service';
+import { DataService, formatCleanDisplayName } from '@/services/data-service';
 import { SoundService } from '@/services/sound-service';
-import { FoodItem, Order, PaymentMethod, FoodCourtPayoutConfig, OrderStatus } from '@/types';
+import { FoodItem, Order, OrderStatus } from '@/types';
 import {
   GlassCard,
   GlassView,
@@ -38,6 +35,7 @@ export default function CanteenScreen() {
   const router = useRouter();
   const { college, profile } = useAuth();
   const { glass } = useAppTheme();
+  const styles = useMemo(() => createStyles(glass), [glass]);
 
   const [activeCategory, setActiveCategory] = useState<string>('All');
   const [selectedStall, setSelectedStall] = useState<string>('All Stalls');
@@ -46,19 +44,8 @@ export default function CanteenScreen() {
   const [foodItems, setFoodItems] = useState<FoodItem[]>([]);
   const [cart, setCart] = useState<Record<string, number>>({});
   const [cartModalVisible, setCartModalVisible] = useState(false);
-  const [selectedPaymentMethod, setSelectedPaymentMethod] = useState<PaymentMethod>('UPI');
   const [submittingOrder, setSubmittingOrder] = useState(false);
   const [confirmedOrder, setConfirmedOrder] = useState<Order | null>(null);
-
-  // UPI Gateway State
-  const [payoutConfig, setPayoutConfig] = useState<FoodCourtPayoutConfig | null>(null);
-  const [showUpiModal, setShowUpiModal] = useState(false);
-  const [upiOrderId, setUpiOrderId] = useState<string>('');
-  const [upiAmount, setUpiAmount] = useState<number>(0);
-  const [upiUriString, setUpiUriString] = useState<string>('');
-  const [upiRefInput, setUpiRefInput] = useState<string>('');
-  const [upiVerifying, setUpiVerifying] = useState(false);
-  const [upiFeedback, setUpiFeedback] = useState<{ success: boolean; message: string } | null>(null);
 
   // Order History State
   const [showHistoryModal, setShowHistoryModal] = useState(false);
@@ -82,10 +69,9 @@ export default function CanteenScreen() {
     const activeCollegeId = college?.id || 'col_jspm_tathawade';
     const activeStudentUid = profile?.uid || '';
     try {
-      const [items, ords, config] = await Promise.all([
+      const [items, ords] = await Promise.all([
         DataService.getFoodItems(activeCollegeId),
         DataService.getOrders(activeCollegeId, activeStudentUid),
-        DataService.getPayoutConfig('fc_jspm_main'),
       ]);
 
       // Trigger order ready chime when food is ready for student pickup
@@ -111,7 +97,6 @@ export default function CanteenScreen() {
 
       setFoodItems(items);
       setMyOrders(ords);
-      setPayoutConfig(config);
     } catch (e) {
       console.error('Error loading food menu:', e);
     }
@@ -137,7 +122,9 @@ export default function CanteenScreen() {
     };
   }, [college, profile]);
 
-  const activeOrders = myOrders.filter((o) => o.orderStatus !== 'completed');
+  const activeOrders = myOrders.filter(
+    (o) => o.orderStatus !== 'completed' && o.orderStatus !== 'cancelled'
+  );
 
   const getStatusLabel = (status: OrderStatus) => {
     switch (status) {
@@ -211,65 +198,21 @@ export default function CanteenScreen() {
         collegeId: college.id,
         foodCourtId: 'fc_jspm_main',
         studentUid: profile.uid,
-        studentName: profile.name || 'Student Customer',
+        studentName: formatCleanDisplayName(profile.name, profile.email),
         studentIdentifier,
         items: itemsToOrder,
-        paymentMethod: selectedPaymentMethod,
+        paymentMethod: 'CASH',
       });
 
-      if (selectedPaymentMethod === 'UPI') {
-        const upiResult = await PaymentService.initiateUpiPayment({
-          orderId: newOrder.id,
-          collegeId: college.id,
-          studentUid: profile.uid,
-          amount: newOrder.total,
-          payeeVpa: payoutConfig?.upiVpa,
-          payeeName: payoutConfig?.businessName,
-          foodCourtId: newOrder.foodCourtId,
-        });
-
-        setUpiOrderId(newOrder.id);
-        setUpiAmount(newOrder.total);
-        setUpiUriString(upiResult.upiUri);
-        setUpiRefInput(`UPI${Math.floor(100000000000 + Math.random() * 900000000000)}`);
-        setCart({});
-        setCartModalVisible(false);
-        setShowUpiModal(true);
-        setConfirmedOrder(newOrder);
-      } else {
-        await PaymentService.initiateCashPayment(newOrder.id, college.id, profile.uid, newOrder.total);
-        setConfirmedOrder(newOrder);
-        setCart({});
-        setCartModalVisible(false);
-      }
+      setConfirmedOrder(newOrder);
+      setCart({});
+      setCartModalVisible(false);
 
       await loadMenuAndHistory();
     } catch (err: any) {
       alert(err?.message || 'Failed to place order');
     } finally {
       setSubmittingOrder(false);
-    }
-  };
-
-  const handleOpenOnlinePaymentForOrder = async (order: Order) => {
-    try {
-      const upiResult = await PaymentService.initiateUpiPayment({
-        orderId: order.id,
-        collegeId: order.collegeId,
-        studentUid: profile?.uid || order.studentUid,
-        amount: order.total,
-        payeeVpa: payoutConfig?.upiVpa,
-        payeeName: payoutConfig?.businessName,
-        foodCourtId: order.foodCourtId,
-      });
-
-      setUpiOrderId(order.id);
-      setUpiAmount(order.total);
-      setUpiUriString(upiResult.upiUri);
-      setUpiRefInput(`UPI${Math.floor(100000000000 + Math.random() * 900000000000)}`);
-      setShowUpiModal(true);
-    } catch (e: any) {
-      alert(e.message || 'Could not initiate online payment');
     }
   };
 
@@ -301,27 +244,6 @@ export default function CanteenScreen() {
           { text: 'Yes, Cancel Order', style: 'destructive', onPress: doCancel },
         ]
       );
-    }
-  };
-
-  const handleVerifyUpi = async () => {
-    if (!upiOrderId || !upiRefInput.trim()) return;
-    try {
-      setUpiVerifying(true);
-      setUpiFeedback(null);
-      const res = await PaymentService.verifyUpiPayment(upiOrderId, upiRefInput.trim());
-      setUpiFeedback(res);
-      if (res.success) {
-        setTimeout(() => {
-          setShowUpiModal(false);
-          setUpiFeedback(null);
-        }, 1200);
-      }
-      await loadMenuAndHistory();
-    } catch (e: any) {
-      setUpiFeedback({ success: false, message: e.message || 'Verification failed' });
-    } finally {
-      setUpiVerifying(false);
     }
   };
 
@@ -446,9 +368,9 @@ export default function CanteenScreen() {
             <View style={styles.ownerHeaderBadge}>
               <Ionicons name="restaurant-outline" size={13} color={glass.purple} />
               <Text style={styles.ownerHeaderBadgeText}>
-                {payoutConfig?.businessName || 'JSPM Food Court'} • Owner:{' '}
-                <Text style={{ color: glass.purple, fontWeight: Glass.fontWeight.extrabold }}>
-                  {payoutConfig?.accountHolderName || 'Suresh Patil'}
+                JSPM Food Court • Owner:{' '}
+                <Text style={{ color: glass.purple, fontWeight: glass.fontWeight.extrabold }}>
+                  Suresh Patil
                 </Text>
               </Text>
             </View>
@@ -460,7 +382,7 @@ export default function CanteenScreen() {
                 onPress={() => setCartModalVisible(true)}
               >
                 <View style={styles.headerCartIcon}>
-                  <Ionicons name="cart" size={15} color={glass.bg} />
+                  <Ionicons name="cart" size={15} color="#FFFFFF" />
                 </View>
                 <Text style={styles.headerCartBtnText}>
                   {cartTotalItems} · ₹{cartSubtotal}
@@ -496,12 +418,12 @@ export default function CanteenScreen() {
 
             <View style={styles.activeOrderBody}>
               <View style={styles.activeOrderMainRow}>
-                <View style={{ flex: 1, paddingRight: Glass.space.md }}>
+                <View style={{ flex: 1, paddingRight: glass.space.md }}>
                   <Text style={styles.activeOrderNumber}>{activeOrders[0].orderNumber}</Text>
                   <Text style={styles.activeOrderOwnerText}>
-                    {payoutConfig?.businessName || 'JSPM Canteen'} • Owner:{' '}
-                    <Text style={{ color: glass.text, fontWeight: Glass.fontWeight.bold }}>
-                      {payoutConfig?.accountHolderName || 'Suresh Patil'}
+                    JSPM Canteen • Owner:{' '}
+                    <Text style={{ color: glass.text, fontWeight: glass.fontWeight.bold }}>
+                      Suresh Patil
                     </Text>
                   </Text>
                   <Text style={styles.activeOrderItemsSummary} numberOfLines={1}>
@@ -515,29 +437,16 @@ export default function CanteenScreen() {
                 </View>
               </View>
 
-              {/* PAYMENT STATUS & ONLINE PAYMENT OPTION */}
+              {/* PAYMENT STATUS */}
               <View style={styles.activePaymentRow}>
                 <View style={styles.activePaymentInfo}>
                   <Text style={styles.activePaymentTotal}>Total: ₹{activeOrders[0].total}</Text>
                   <Text style={styles.activePaymentMethodText}>
-                    {activeOrders[0].paymentMethod === 'UPI' &&
-                    activeOrders[0].paymentStatus === 'paid'
-                      ? '✅ Paid via Online UPI'
-                      : '💵 Cash at Counter (OTP optional)'}
+                    💵 Cash at Counter (Pay on pickup)
                   </Text>
                 </View>
 
                 <View style={{ flexDirection: 'row', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
-                  {activeOrders[0].paymentStatus === 'cash_pending' && (
-                    <GlassButton
-                      variant="primary"
-                      size="sm"
-                      leftIcon={<Ionicons name="flash" size={13} color={glass.bg} />}
-                      onPress={() => handleOpenOnlinePaymentForOrder(activeOrders[0])}
-                    >
-                      Pay Online via UPI
-                    </GlassButton>
-                  )}
                   {(activeOrders[0].orderStatus === 'placed' || activeOrders[0].orderStatus === 'accepted') && (
                     <GlassButton
                       variant="danger"
@@ -611,13 +520,13 @@ export default function CanteenScreen() {
               onPress={() => setDietFilter('veg')}
               style={[styles.dietChip, dietFilter === 'veg' && styles.dietChipActiveVeg]}
             >
-              <Text style={[styles.dietChipText, dietFilter === 'veg' && { color: Glass.teal, fontWeight: '700' }]}>🟢 Veg</Text>
+              <Text style={[styles.dietChipText, dietFilter === 'veg' && { color: glass.teal, fontWeight: '700' }]}>🟢 Veg</Text>
             </Pressable>
             <Pressable
               onPress={() => setDietFilter('non-veg')}
               style={[styles.dietChip, dietFilter === 'non-veg' && styles.dietChipActiveNonVeg]}
             >
-              <Text style={[styles.dietChipText, dietFilter === 'non-veg' && { color: Glass.danger, fontWeight: '700' }]}>🔴 Non-Veg</Text>
+              <Text style={[styles.dietChipText, dietFilter === 'non-veg' && { color: glass.danger, fontWeight: '700' }]}>🔴 Non-Veg</Text>
             </Pressable>
           </View>
         </View>
@@ -670,9 +579,9 @@ export default function CanteenScreen() {
                 <GlassCard
                   key={item.id}
                   variant="interactive"
-                  style={[styles.foodCard, { backgroundColor: Glass.bgCard, borderColor: Glass.border }]}
+                  style={[styles.foodCard, { backgroundColor: glass.bgCard, borderColor: glass.border }]}
                 >
-                  <View style={[styles.foodIconBox, { backgroundColor: Glass.purpleDim }]}>
+                  <View style={[styles.foodIconBox, { backgroundColor: glass.purpleDim }]}>
                     <Ionicons
                       name={getItemIcon(item.category, item.name)}
                       size={28}
@@ -709,14 +618,14 @@ export default function CanteenScreen() {
                             style={styles.stepperBtn}
                             onPress={() => removeFromCart(item.id)}
                           >
-                            <Ionicons name="remove" size={14} color={glass.text} />
+                            <Ionicons name="remove" size={14} color="#FFFFFF" />
                           </Pressable>
                           <Text style={styles.stepperQty}>{qtyInCart}</Text>
                           <Pressable
                             style={styles.stepperBtn}
                             onPress={() => addToCart(item.id)}
                           >
-                            <Ionicons name="add" size={14} color={glass.text} />
+                            <Ionicons name="add" size={14} color="#FFFFFF" />
                           </Pressable>
                         </View>
                       ) : (
@@ -739,7 +648,7 @@ export default function CanteenScreen() {
       </ScrollView>
 
       {/* FLOATING CART BAR */}
-      {cartTotalItems > 0 && (
+      {cartTotalItems > 0 && !cartModalVisible && !confirmedOrder && !showHistoryModal && (
         <View style={styles.floatingCartContainer}>
           <Pressable
             style={styles.floatingCartBar}
@@ -756,7 +665,7 @@ export default function CanteenScreen() {
 
             <View style={styles.cartBarRight}>
               <Text style={styles.viewCartText}>View Cart</Text>
-              <Ionicons name="arrow-forward" size={16} color={glass.bg} />
+              <Ionicons name="arrow-forward" size={16} color="#FFFFFF" />
             </View>
           </Pressable>
         </View>
@@ -773,8 +682,7 @@ export default function CanteenScreen() {
             <View>
               <Text style={styles.cartModalTitle}>Your Order</Text>
               <Text style={styles.cartModalSub}>
-                {payoutConfig?.businessName || 'JSPM Food Court'} • Owner:{' '}
-                {payoutConfig?.accountHolderName || 'Suresh Patil'}
+                JSPM Food Court • Cash at Pickup
               </Text>
             </View>
             <Pressable
@@ -817,64 +725,20 @@ export default function CanteenScreen() {
               );
             })}
 
-            {/* PAYMENT METHOD SELECTOR */}
+            {/* PAYMENT METHOD SUMMARY */}
             <View style={styles.paymentSection}>
-              <Text style={styles.paymentSectionTitle}>Select Payment Method</Text>
+              <Text style={styles.paymentSectionTitle}>Payment Method</Text>
 
               <View style={styles.paymentOptionsRow}>
-                <Pressable
-                  style={[
-                    styles.paymentOptionCard,
-                    selectedPaymentMethod === 'UPI' && styles.activePaymentOption,
-                  ]}
-                  onPress={() => setSelectedPaymentMethod('UPI')}
-                >
-                  <Ionicons
-                    name="qr-code-outline"
-                    size={24}
-                    color={
-                      selectedPaymentMethod === 'UPI'
-                        ? glass.purple
-                        : glass.textMuted
-                    }
-                  />
-                  <Text
-                    style={[
-                      styles.paymentOptionName,
-                      selectedPaymentMethod === 'UPI' && styles.activePaymentText,
-                    ]}
-                  >
-                    UPI Instant
-                  </Text>
-                  <Text style={styles.paymentOptionDesc}>Verified UPI Gateway</Text>
-                </Pressable>
-
-                <Pressable
-                  style={[
-                    styles.paymentOptionCard,
-                    selectedPaymentMethod === 'CASH' && styles.activePaymentOption,
-                  ]}
-                  onPress={() => setSelectedPaymentMethod('CASH')}
-                >
-                  <Ionicons
-                    name="cash-outline"
-                    size={24}
-                    color={
-                      selectedPaymentMethod === 'CASH'
-                        ? glass.purple
-                        : glass.textMuted
-                    }
-                  />
-                  <Text
-                    style={[
-                      styles.paymentOptionName,
-                      selectedPaymentMethod === 'CASH' && styles.activePaymentText,
-                    ]}
-                  >
+                <View style={[styles.paymentOptionCard, styles.activePaymentOption]}>
+                  <Ionicons name="cash-outline" size={24} color={glass.purple} />
+                  <Text style={[styles.paymentOptionName, styles.activePaymentText]}>
                     Cash At Pickup
                   </Text>
-                  <Text style={styles.paymentOptionDesc}>Pay cash at counter • OTP optional</Text>
-                </Pressable>
+                  <Text style={styles.paymentOptionDesc}>
+                    Pay cash at counter when collecting your food
+                  </Text>
+                </View>
               </View>
 
               <GlassView variant="default" style={styles.billBreakdown}>
@@ -904,7 +768,7 @@ export default function CanteenScreen() {
               style={styles.checkoutBtn}
             >
               {submittingOrder ? (
-                <ActivityIndicator color={glass.bg} />
+                <ActivityIndicator color="#FFFFFF" />
               ) : (
                 <Text style={styles.checkoutBtnText}>
                   Place Order • ₹{cartSubtotal}
@@ -915,148 +779,16 @@ export default function CanteenScreen() {
         </View>
       </GlassModal>
 
-      {/* VERIFIED UPI GATEWAY MODAL */}
-      <GlassModal
-        visible={showUpiModal}
-        onClose={() => setShowUpiModal(false)}
-        size="lg"
-      >
-        <View style={styles.confirmCard}>
-          <View style={styles.upiIconHeader}>
-            <Ionicons name="qr-code" size={36} color={glass.purple} />
-          </View>
-
-          <Text style={styles.confirmTitle}>UPI Payment Verification</Text>
-          <Text style={styles.upiAmountText}>Amount: ₹{upiAmount}</Text>
-
-          {/* DYNAMIC FOOD COURT BANK & VPA CARD */}
-          <GlassView variant="default" style={styles.upiBankCard}>
-            <View style={styles.upiBankHeader}>
-              <Text style={styles.upiBankName}>
-                {payoutConfig?.businessName || 'JSPM Central Food Court'}
-              </Text>
-              <GlassBadge variant="teal" size="xs">DIRECT BANK DEPOSIT</GlassBadge>
-            </View>
-
-            <Text style={styles.upiBankDetail}>
-              Receiving Bank:{' '}
-              <Text style={{ color: glass.text, fontWeight: Glass.fontWeight.extrabold }}>
-                {payoutConfig?.bankName || 'HDFC Bank'}
-              </Text>{' '}
-              (A/C ending ••••
-              {payoutConfig?.accountNumber
-                ? payoutConfig.accountNumber.slice(-4)
-                : '9283'}
-              )
-            </Text>
-
-            <Text style={styles.upiBankDetail}>
-              Payee UPI ID:{' '}
-              <Text style={{ color: glass.purple, fontWeight: Glass.fontWeight.extrabold }}>
-                {payoutConfig?.upiVpa || 'campusconnect.canteen@okhdfcbank'}
-              </Text>
-            </Text>
-          </GlassView>
-
-          {/* LIVE SCANNABLE DYNAMIC UPI QR CODE */}
-          <View style={styles.upiQrWrapper}>
-            <View style={styles.upiQrFrame}>
-              <Image
-                source={{
-                  uri: `https://api.qrserver.com/v1/create-qr-code/?size=180x180&data=${encodeURIComponent(
-                    upiUriString ||
-                      `upi://pay?pa=${
-                        payoutConfig?.upiVpa || 'suresh.canteen@okhdfcbank'
-                      }&pn=${encodeURIComponent(
-                        payoutConfig?.businessName || 'JSPM Food Court'
-                      )}&am=${upiAmount}&cu=INR`
-                  )}`,
-                }}
-                style={styles.upiQrImage}
-                resizeMode="contain"
-              />
-            </View>
-            <Text style={styles.upiQrHint}>
-              SCAN WITH ANY UPI APP (GPAY · PHONEPE · PAYTM · BHIM)
-            </Text>
-          </View>
-
-          {/* 1-CLICK PAY VIA UPI APP BUTTON */}
-          <Pressable
-            style={styles.upiQuickPayBtn}
-            onPress={() => {
-              const uri =
-                upiUriString ||
-                `upi://pay?pa=${
-                  payoutConfig?.upiVpa || 'suresh.canteen@okhdfcbank'
-                }&pn=${encodeURIComponent(
-                  payoutConfig?.businessName || 'JSPM Food Court'
-                )}&am=${upiAmount}&cu=INR`;
-              Linking.openURL(uri).catch(() => {
-                alert('Could not launch UPI app. Please scan the QR code above.');
-              });
-            }}
-          >
-            <Ionicons name="flash" size={15} color={glass.purple} />
-            <Text style={styles.upiQuickPayText}>Pay via GPay / PhonePe / Paytm App</Text>
-          </Pressable>
-
-          <View style={styles.upiRefInputBox}>
-            <Text style={styles.upiRefLabel}>BANK UTR / REFERENCE ID</Text>
-            <TextInput
-              style={styles.upiInput}
-              value={upiRefInput}
-              onChangeText={setUpiRefInput}
-              placeholder="Enter 12-digit UTR"
-              placeholderTextColor={glass.textDim}
-            />
-          </View>
-
-          {upiFeedback && (
-            <GlassView
-              variant="default"
-              style={[
-                styles.upiFeedback,
-                upiFeedback.success ? styles.upiSuccess : styles.upiError,
-              ]}
-            >
-              <Text
-                style={[
-                  styles.upiFeedbackText,
-                  upiFeedback.success ? styles.upiSuccessText : styles.upiErrorText,
-                ]}
-              >
-                {upiFeedback.message}
-              </Text>
-            </GlassView>
-          )}
-
-          <GlassButton
-            variant="primary"
-            size="lg"
-            onPress={handleVerifyUpi}
-            disabled={upiVerifying}
-            style={styles.verifyPayBtn}
-          >
-            {upiVerifying ? (
-              <ActivityIndicator color={glass.bg} />
-            ) : (
-              <Text style={styles.verifyPayBtnText}>Confirm & Verify Payment</Text>
-            )}
-          </GlassButton>
-        </View>
-      </GlassModal>
-
       {/* CONFIRMED ORDER & OTP DIALOG */}
       <GlassModal
-        visible={!!confirmedOrder && !showUpiModal}
+        visible={!!confirmedOrder}
         onClose={() => setConfirmedOrder(null)}
         size="md"
       >
         {confirmedOrder && (
           <View style={styles.confirmCard}>
             <View style={styles.confirmCheckCircle}>
-              <Ionicons name="checkmark" size={32} color={glass.bg} />
+              <Ionicons name="checkmark" size={32} color="#FFFFFF" />
             </View>
 
             <Text style={styles.confirmTitle}>Order Placed Successfully!</Text>
@@ -1065,17 +797,15 @@ export default function CanteenScreen() {
             <View style={styles.confirmOutletBox}>
               <Ionicons name="restaurant-outline" size={14} color={glass.purple} />
               <Text style={styles.confirmOutletText}>
-                {payoutConfig?.businessName || 'JSPM Food Court'} • Owner:{' '}
-                <Text style={{ fontWeight: Glass.fontWeight.extrabold, color: glass.purple }}>
-                  {payoutConfig?.accountHolderName || 'Suresh Patil'}
+                JSPM Food Court • Owner:{' '}
+                <Text style={{ fontWeight: glass.fontWeight.extrabold, color: glass.purple }}>
+                  Suresh Patil
                 </Text>
               </Text>
             </View>
 
             <Text style={styles.confirmDesc}>
-              {confirmedOrder.paymentMethod === 'CASH'
-                ? `Your order is sent to the canteen! Pay ₹${confirmedOrder.total} cash at the counter to collect your food. (OTP is not mandatory for cash orders). You can also switch to online payment anytime.`
-                : `Your order is sent to the canteen! Show this 4-digit code at the counter when your food is ready:`}
+              Your order is sent to the canteen! Pay ₹{confirmedOrder.total} cash at the counter to collect your food.
             </Text>
 
             <GlassView variant="default" style={styles.confirmOtpBox}>
@@ -1085,24 +815,10 @@ export default function CanteenScreen() {
 
             <GlassView
               variant="default"
-              style={[
-                styles.confirmPaymentPill,
-                confirmedOrder.paymentMethod === 'CASH'
-                  ? styles.confirmPaymentCash
-                  : styles.confirmPaymentUpi,
-              ]}
+              style={[styles.confirmPaymentPill, styles.confirmPaymentCash]}
             >
-              <Text
-                style={[
-                  styles.confirmPaymentPillText,
-                  confirmedOrder.paymentMethod === 'CASH'
-                    ? styles.confirmPaymentCashText
-                    : styles.confirmPaymentUpiText,
-                ]}
-              >
-                {confirmedOrder.paymentMethod === 'CASH'
-                  ? `💵 Cash at Counter: ₹${confirmedOrder.total}`
-                  : `✅ Paid Online via UPI: ₹${confirmedOrder.total}`}
+              <Text style={[styles.confirmPaymentPillText, styles.confirmPaymentCashText]}>
+                💵 Cash at Counter: ₹{confirmedOrder.total}
               </Text>
             </GlassView>
 
@@ -1140,7 +856,7 @@ export default function CanteenScreen() {
 
           <ScrollView style={styles.cartItemsScroll}>
             {myOrders.length === 0 ? (
-              <View style={{ alignItems: 'center', paddingVertical: Glass.space.xl }}>
+              <View style={{ alignItems: 'center', paddingVertical: glass.space.xl }}>
                 <Text style={{ color: glass.textMuted }}>No previous orders found.</Text>
               </View>
             ) : (
@@ -1180,19 +896,19 @@ export default function CanteenScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const createStyles = (glass: GlassTheme) => StyleSheet.create({
   safeContainer: {
     flex: 1,
-    backgroundColor: Glass.bg,
+    backgroundColor: glass.bg,
   },
   container: {
     flex: 1,
   },
   contentContainer: {
-    paddingHorizontal: Glass.space.md,
+    paddingHorizontal: glass.space.md,
     paddingTop: 54,
     paddingBottom: 210,
-    maxWidth: Glass.maxContentWidth,
+    maxWidth: glass.maxContentWidth,
     alignSelf: 'center',
     width: '100%',
   },
@@ -1200,175 +916,175 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    marginBottom: Glass.space.sm,
+    marginBottom: glass.space.sm,
   },
   headerRightActions: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: Glass.space.sm,
+    gap: glass.space.sm,
   },
   headerCartBtn: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: Glass.space.xs,
-    backgroundColor: Glass.purpleBright,
-    paddingHorizontal: Glass.space.sm,
-    paddingVertical: Glass.space.xs,
-    borderRadius: Glass.radius.md,
+    gap: glass.space.xs,
+    backgroundColor: glass.purpleBright,
+    paddingHorizontal: glass.space.sm,
+    paddingVertical: glass.space.xs,
+    borderRadius: glass.radius.md,
   },
   headerCartIcon: {
     width: 28,
     height: 28,
-    borderRadius: Glass.radius.circle,
-    backgroundColor: Glass.bg,
+    borderRadius: glass.radius.circle,
+    backgroundColor: 'rgba(255,255,255,0.22)',
     alignItems: 'center',
     justifyContent: 'center',
   },
   headerCartBtnText: {
-    color: Glass.bg,
-    fontSize: Glass.fontSize.sm,
-    fontWeight: Glass.fontWeight.extrabold,
+    color: '#FFFFFF',
+    fontSize: glass.fontSize.sm,
+    fontWeight: glass.fontWeight.extrabold,
   },
   historyBtn: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: Glass.space.xs,
-    backgroundColor: Glass.bgCard,
-    paddingHorizontal: Glass.space.sm,
-    paddingVertical: Glass.space.xs,
-    borderRadius: Glass.radius.md,
+    gap: glass.space.xs,
+    backgroundColor: glass.bgCard,
+    paddingHorizontal: glass.space.sm,
+    paddingVertical: glass.space.xs,
+    borderRadius: glass.radius.md,
     borderWidth: 1,
-    borderColor: Glass.border,
+    borderColor: glass.border,
   },
   historyBtnText: {
-    color: Glass.purple,
-    fontSize: Glass.fontSize.sm,
-    fontWeight: Glass.fontWeight.bold,
+    color: glass.purple,
+    fontSize: glass.fontSize.sm,
+    fontWeight: glass.fontWeight.bold,
   },
   brandSubtitle: {
-    fontSize: Glass.fontSize.xs,
-    fontWeight: Glass.fontWeight.extrabold,
-    color: Glass.purple,
+    fontSize: glass.fontSize.xs,
+    fontWeight: glass.fontWeight.extrabold,
+    color: glass.purple,
     letterSpacing: 1.2,
-    marginBottom: Glass.space.xs,
+    marginBottom: glass.space.xs,
   },
   screenHeading: {
-    fontSize: Glass.fontSize.display,
-    fontWeight: Glass.fontWeight.extrabold,
-    color: Glass.text,
+    fontSize: glass.fontSize.display,
+    fontWeight: glass.fontWeight.extrabold,
+    color: glass.text,
     letterSpacing: -0.5,
   },
   screenSub: {
-    fontSize: Glass.fontSize.md,
-    color: Glass.textMuted,
-    marginTop: Glass.space.sm,
-    marginBottom: Glass.space.lg,
+    fontSize: glass.fontSize.md,
+    color: glass.textMuted,
+    marginTop: glass.space.sm,
+    marginBottom: glass.space.lg,
   },
   ownerHeaderBadge: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: Glass.space.xs,
-    marginTop: Glass.space.sm,
-    backgroundColor: Glass.purpleDim,
-    paddingHorizontal: Glass.space.sm,
-    paddingVertical: Glass.space.xs,
-    borderRadius: Glass.radius.sm,
+    gap: glass.space.xs,
+    marginTop: glass.space.sm,
+    backgroundColor: glass.purpleDim,
+    paddingHorizontal: glass.space.sm,
+    paddingVertical: glass.space.xs,
+    borderRadius: glass.radius.sm,
     alignSelf: 'flex-start',
   },
   ownerHeaderBadgeText: {
-    fontSize: Glass.fontSize.xs,
-    fontWeight: Glass.fontWeight.semibold,
-    color: Glass.textMuted,
+    fontSize: glass.fontSize.xs,
+    fontWeight: glass.fontWeight.semibold,
+    color: glass.textMuted,
   },
   searchBarContainer: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: Glass.bgCard,
-    borderRadius: Glass.radius.lg,
+    backgroundColor: glass.bgCard,
+    borderRadius: glass.radius.lg,
     borderWidth: 1,
-    borderColor: Glass.border,
-    paddingHorizontal: Glass.space.md,
-    marginBottom: Glass.space.md,
+    borderColor: glass.border,
+    paddingHorizontal: glass.space.md,
+    marginBottom: glass.space.md,
     height: 46,
   },
   searchIcon: {
-    marginRight: Glass.space.xs,
+    marginRight: glass.space.xs,
   },
   searchInput: {
     flex: 1,
-    fontSize: Glass.fontSize.sm,
+    fontSize: glass.fontSize.sm,
     height: '100%',
   },
   stallScrollView: {
-    marginBottom: Glass.space.md,
+    marginBottom: glass.space.md,
   },
   stallScroll: {
-    gap: Glass.space.xs,
-    paddingRight: Glass.space.md,
+    gap: glass.space.xs,
+    paddingRight: glass.space.md,
   },
   stallPill: {
-    paddingHorizontal: Glass.space.md,
-    paddingVertical: Glass.space.xs,
+    paddingHorizontal: glass.space.md,
+    paddingVertical: glass.space.xs,
   },
   filterSectionTitle: {
-    fontSize: Glass.fontSize.xs,
-    fontWeight: Glass.fontWeight.extrabold,
-    color: Glass.textMuted,
+    fontSize: glass.fontSize.xs,
+    fontWeight: glass.fontWeight.extrabold,
+    color: glass.textMuted,
     letterSpacing: 0.5,
   },
   categoryHeaderRow: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    marginBottom: Glass.space.xs,
+    marginBottom: glass.space.xs,
   },
   dietChip: {
     paddingHorizontal: 8,
     paddingVertical: 3,
-    borderRadius: Glass.radius.sm,
-    backgroundColor: Glass.bgCard,
+    borderRadius: glass.radius.sm,
+    backgroundColor: glass.bgCard,
     borderWidth: 1,
-    borderColor: Glass.border,
+    borderColor: glass.border,
   },
   dietChipActive: {
-    borderColor: Glass.purple,
-    backgroundColor: Glass.purpleDim,
+    borderColor: glass.purple,
+    backgroundColor: glass.purpleDim,
   },
   dietChipActiveVeg: {
-    borderColor: Glass.teal,
-    backgroundColor: Glass.tealDim,
+    borderColor: glass.teal,
+    backgroundColor: glass.tealDim,
   },
   dietChipActiveNonVeg: {
-    borderColor: Glass.danger,
-    backgroundColor: Glass.dangerDim,
+    borderColor: glass.danger,
+    backgroundColor: glass.dangerDim,
   },
   dietChipText: {
     fontSize: 11,
-    color: Glass.textMuted,
+    color: glass.textMuted,
     fontWeight: '600',
   },
   dietChipTextActive: {
-    color: Glass.purple,
+    color: glass.purple,
     fontWeight: '700',
   },
   categoryScrollView: {
-    marginBottom: Glass.space.sm,
+    marginBottom: glass.space.sm,
   },
   categoryScroll: {
-    gap: Glass.space.sm,
-    paddingRight: Glass.space.md,
+    gap: glass.space.sm,
+    paddingRight: glass.space.md,
   },
   categoryPill: {
-    paddingHorizontal: Glass.space.md,
-    paddingVertical: Glass.space.xs,
+    paddingHorizontal: glass.space.md,
+    paddingVertical: glass.space.xs,
   },
   resultsCountRow: {
-    marginBottom: Glass.space.sm,
+    marginBottom: glass.space.sm,
     paddingHorizontal: 2,
   },
   resultsCountText: {
-    fontSize: Glass.fontSize.xs,
-    color: Glass.textMuted,
+    fontSize: glass.fontSize.xs,
+    color: glass.textMuted,
     fontWeight: '600',
   },
   foodBadgesRow: {
@@ -1379,19 +1095,19 @@ const styles = StyleSheet.create({
     marginBottom: 6,
   },
   menuList: {
-    gap: Glass.space.md,
+    gap: glass.space.md,
   },
   foodCard: {
     flexDirection: 'row',
-    borderRadius: Glass.radius.xl,
-    padding: Glass.space.md,
-    gap: Glass.space.md,
+    borderRadius: glass.radius.xl,
+    padding: glass.space.md,
+    gap: glass.space.md,
     borderWidth: 1,
   },
   foodIconBox: {
     width: 68,
     height: 68,
-    borderRadius: Glass.radius.lg,
+    borderRadius: glass.radius.lg,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -1399,20 +1115,20 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   prepBadge: {
-    marginBottom: Glass.space.sm,
+    marginBottom: glass.space.sm,
     alignSelf: 'flex-start',
   },
   foodName: {
-    fontSize: Glass.fontSize.lg,
-    fontWeight: Glass.fontWeight.extrabold,
-    color: Glass.text,
-    marginBottom: Glass.space.xs,
+    fontSize: glass.fontSize.lg,
+    fontWeight: glass.fontWeight.extrabold,
+    color: glass.text,
+    marginBottom: glass.space.xs,
   },
   foodDesc: {
-    fontSize: Glass.fontSize.sm,
-    color: Glass.textMuted,
-    lineHeight: Glass.lineHeight.normal * Glass.fontSize.sm,
-    marginBottom: Glass.space.md,
+    fontSize: glass.fontSize.sm,
+    color: glass.textMuted,
+    lineHeight: glass.lineHeight.normal * glass.fontSize.sm,
+    marginBottom: glass.space.md,
   },
   foodBottomRow: {
     flexDirection: 'row',
@@ -1420,9 +1136,9 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   foodPrice: {
-    fontSize: Glass.fontSize.xl,
-    fontWeight: Glass.fontWeight.extrabold,
-    color: Glass.text,
+    fontSize: glass.fontSize.xl,
+    fontWeight: glass.fontWeight.extrabold,
+    color: glass.text,
   },
   addBtn: {
     minWidth: 80,
@@ -1430,559 +1146,559 @@ const styles = StyleSheet.create({
   stepperBox: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: Glass.purpleBright,
-    borderRadius: Glass.radius.md,
-    paddingHorizontal: Glass.space.xs,
-    paddingVertical: Glass.space.xs,
-    gap: Glass.space.sm,
+    backgroundColor: glass.purpleBright,
+    borderRadius: glass.radius.md,
+    paddingHorizontal: glass.space.xs,
+    paddingVertical: glass.space.xs,
+    gap: glass.space.sm,
   },
   stepperBtn: {
-    padding: Glass.space.xs,
+    padding: glass.space.xs,
   },
   stepperQty: {
-    color: Glass.bg,
-    fontWeight: Glass.fontWeight.extrabold,
-    fontSize: Glass.fontSize.md,
+    color: '#FFFFFF',
+    fontWeight: glass.fontWeight.extrabold,
+    fontSize: glass.fontSize.md,
   },
   floatingCartContainer: {
     position: 'absolute',
     bottom: Platform.OS === 'ios' ? 128 : 110,
-    left: Glass.space.md,
-    right: Glass.space.md,
+    left: glass.space.md,
+    right: glass.space.md,
     alignItems: 'center',
-    zIndex: Glass.zIndex.floating,
+    zIndex: glass.zIndex.floating,
   },
   floatingCartBar: {
     width: '100%',
     maxWidth: 500,
-    backgroundColor: Glass.purpleBright,
-    borderRadius: Glass.radius.xl,
-    paddingVertical: Glass.space.md,
-    paddingHorizontal: Glass.space.md,
+    backgroundColor: glass.purpleBright,
+    borderRadius: glass.radius.xl,
+    paddingVertical: glass.space.md,
+    paddingHorizontal: glass.space.md,
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    ...Glass.btnShadow,
+    ...glass.btnShadow,
   },
   cartBarLeft: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: Glass.space.sm,
+    gap: glass.space.sm,
   },
   cartCountCircle: {
     width: 26,
     height: 26,
-    borderRadius: Glass.radius.circle,
-    backgroundColor: Glass.bg,
+    borderRadius: glass.radius.circle,
+    backgroundColor: '#FFFFFF',
     alignItems: 'center',
     justifyContent: 'center',
   },
   cartCountText: {
-    color: Glass.purpleBright,
-    fontWeight: Glass.fontWeight.extrabold,
-    fontSize: Glass.fontSize.sm,
+    color: glass.purpleBright,
+    fontWeight: glass.fontWeight.extrabold,
+    fontSize: glass.fontSize.sm,
   },
   cartBarSummary: {
-    fontSize: Glass.fontSize.md,
-    fontWeight: Glass.fontWeight.extrabold,
-    color: Glass.bg,
+    fontSize: glass.fontSize.md,
+    fontWeight: glass.fontWeight.extrabold,
+    color: '#FFFFFF',
   },
   cartBarRight: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: Glass.space.xs,
+    gap: glass.space.xs,
   },
   viewCartText: {
-    fontSize: Glass.fontSize.md,
-    fontWeight: Glass.fontWeight.extrabold,
-    color: Glass.bg,
+    fontSize: glass.fontSize.md,
+    fontWeight: glass.fontWeight.extrabold,
+    color: '#FFFFFF',
   },
   cartModalContainer: {
     flex: 1,
-    backgroundColor: Glass.bg,
+    backgroundColor: glass.bg,
   },
   cartModalHeader: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    padding: Glass.space.md,
-    paddingTop: Glass.space.lg,
+    padding: glass.space.md,
+    paddingTop: glass.space.lg,
     borderBottomWidth: 1,
-    borderBottomColor: Glass.border,
+    borderBottomColor: glass.border,
   },
   cartModalTitle: {
-    fontSize: Glass.fontSize.xl,
-    fontWeight: Glass.fontWeight.extrabold,
-    color: Glass.text,
+    fontSize: glass.fontSize.xl,
+    fontWeight: glass.fontWeight.extrabold,
+    color: glass.text,
   },
   cartModalSub: {
-    fontSize: Glass.fontSize.sm,
-    color: Glass.purple,
-    marginTop: Glass.space.xs,
-    fontWeight: Glass.fontWeight.semibold,
+    fontSize: glass.fontSize.sm,
+    color: glass.purple,
+    marginTop: glass.space.xs,
+    fontWeight: glass.fontWeight.semibold,
   },
   closeCartBtn: {
     width: 36,
     height: 36,
-    borderRadius: Glass.radius.circle,
-    backgroundColor: Glass.bgCard,
+    borderRadius: glass.radius.circle,
+    backgroundColor: glass.bgCard,
     alignItems: 'center',
     justifyContent: 'center',
   },
   cartItemsScroll: {
     flex: 1,
-    padding: Glass.space.md,
+    padding: glass.space.md,
   },
   cartItemRow: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    paddingVertical: Glass.space.md,
+    paddingVertical: glass.space.md,
     borderBottomWidth: 1,
-    borderBottomColor: Glass.borderSubtle,
+    borderBottomColor: glass.borderSubtle,
   },
   cartItemDetails: {
     flex: 1,
   },
   cartItemName: {
-    fontSize: Glass.fontSize.md,
-    fontWeight: Glass.fontWeight.bold,
-    color: Glass.text,
-    marginBottom: Glass.space.xs,
+    fontSize: glass.fontSize.md,
+    fontWeight: glass.fontWeight.bold,
+    color: glass.text,
+    marginBottom: glass.space.xs,
   },
   cartItemPrice: {
-    fontSize: Glass.fontSize.sm,
-    color: Glass.purple,
-    fontWeight: Glass.fontWeight.semibold,
+    fontSize: glass.fontSize.sm,
+    color: glass.purple,
+    fontWeight: glass.fontWeight.semibold,
   },
   cartStepper: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: Glass.bgCard,
-    borderRadius: Glass.radius.md,
-    paddingHorizontal: Glass.space.xs,
-    paddingVertical: Glass.space.xs,
-    gap: Glass.space.sm,
+    backgroundColor: glass.bgCard,
+    borderRadius: glass.radius.md,
+    paddingHorizontal: glass.space.xs,
+    paddingVertical: glass.space.xs,
+    gap: glass.space.sm,
   },
   cartStepperBtn: {
-    padding: Glass.space.xs,
+    padding: glass.space.xs,
   },
   cartStepperCount: {
-    color: Glass.text,
-    fontWeight: Glass.fontWeight.bold,
-    fontSize: Glass.fontSize.md,
+    color: glass.text,
+    fontWeight: glass.fontWeight.bold,
+    fontSize: glass.fontSize.md,
   },
   paymentSection: {
-    marginTop: Glass.space.xl,
-    marginBottom: Glass.space.xl,
+    marginTop: glass.space.xl,
+    marginBottom: glass.space.xl,
   },
   paymentSectionTitle: {
-    fontSize: Glass.fontSize.lg,
-    fontWeight: Glass.fontWeight.extrabold,
-    color: Glass.text,
-    marginBottom: Glass.space.md,
+    fontSize: glass.fontSize.lg,
+    fontWeight: glass.fontWeight.extrabold,
+    color: glass.text,
+    marginBottom: glass.space.md,
   },
   paymentOptionsRow: {
     flexDirection: 'row',
-    gap: Glass.space.md,
-    marginBottom: Glass.space.xl,
+    gap: glass.space.md,
+    marginBottom: glass.space.xl,
   },
   paymentOptionCard: {
     flex: 1,
-    backgroundColor: Glass.bgCard,
-    borderRadius: Glass.radius.lg,
-    padding: Glass.space.md,
+    backgroundColor: glass.bgCard,
+    borderRadius: glass.radius.lg,
+    padding: glass.space.md,
     borderWidth: 1,
-    borderColor: Glass.border,
+    borderColor: glass.border,
     alignItems: 'center',
   },
   activePaymentOption: {
-    borderColor: Glass.purple,
-    backgroundColor: Glass.purpleDim,
+    borderColor: glass.purple,
+    backgroundColor: glass.purpleDim,
   },
   paymentOptionName: {
-    fontSize: Glass.fontSize.md,
-    fontWeight: Glass.fontWeight.extrabold,
-    color: Glass.text,
-    marginTop: Glass.space.sm,
+    fontSize: glass.fontSize.md,
+    fontWeight: glass.fontWeight.extrabold,
+    color: glass.text,
+    marginTop: glass.space.sm,
   },
   activePaymentText: {
-    color: Glass.purple,
+    color: glass.purple,
   },
   paymentOptionDesc: {
-    fontSize: Glass.fontSize.xs,
-    color: Glass.textMuted,
-    marginTop: Glass.space.xs,
+    fontSize: glass.fontSize.xs,
+    color: glass.textMuted,
+    marginTop: glass.space.xs,
     textAlign: 'center',
   },
   billBreakdown: {
-    padding: Glass.space.md,
-    gap: Glass.space.sm,
+    padding: glass.space.md,
+    gap: glass.space.sm,
   },
   billRow: {
     flexDirection: 'row',
     justifyContent: 'space-between',
   },
   billLabel: {
-    fontSize: Glass.fontSize.sm,
-    color: Glass.textMuted,
+    fontSize: glass.fontSize.sm,
+    color: glass.textMuted,
   },
   billValue: {
-    fontSize: Glass.fontSize.sm,
-    color: Glass.text,
-    fontWeight: Glass.fontWeight.semibold,
+    fontSize: glass.fontSize.sm,
+    color: glass.text,
+    fontWeight: glass.fontWeight.semibold,
   },
   billRowTotal: {
     borderTopWidth: 1,
-    borderTopColor: Glass.borderSubtle,
-    paddingTop: Glass.space.md,
-    marginTop: Glass.space.sm,
+    borderTopColor: glass.borderSubtle,
+    paddingTop: glass.space.md,
+    marginTop: glass.space.sm,
   },
   billTotalLabel: {
-    fontSize: Glass.fontSize.lg,
-    fontWeight: Glass.fontWeight.extrabold,
-    color: Glass.text,
+    fontSize: glass.fontSize.lg,
+    fontWeight: glass.fontWeight.extrabold,
+    color: glass.text,
   },
   billTotalValue: {
-    fontSize: Glass.fontSize.xl,
-    fontWeight: Glass.fontWeight.extrabold,
-    color: Glass.purple,
+    fontSize: glass.fontSize.xl,
+    fontWeight: glass.fontWeight.extrabold,
+    color: glass.purple,
   },
   checkoutFooter: {
-    padding: Glass.space.md,
+    padding: glass.space.md,
     borderTopWidth: 1,
-    borderTopColor: Glass.border,
-    backgroundColor: Glass.bgElevated,
+    borderTopColor: glass.border,
+    backgroundColor: glass.bgElevated,
   },
   checkoutBtn: {
     width: '100%',
   },
   checkoutBtnText: {
-    color: Glass.bg,
-    fontSize: Glass.fontSize.lg,
-    fontWeight: Glass.fontWeight.extrabold,
+    color: '#FFFFFF',
+    fontSize: glass.fontSize.lg,
+    fontWeight: glass.fontWeight.extrabold,
   },
   confirmOverlay: {
     flex: 1,
-    backgroundColor: 'rgba(0,0,0,0.85)',
+    backgroundColor: glass.bgModal,
     justifyContent: 'center',
     alignItems: 'center',
-    padding: Glass.space.md,
+    padding: glass.space.md,
   },
   confirmCard: {
-    backgroundColor: Glass.bgModalCard,
-    borderRadius: Glass.radius.xxl,
-    padding: Glass.space.xl,
+    backgroundColor: glass.bgModalCard,
+    borderRadius: glass.radius.xxl,
+    padding: glass.space.xl,
     width: '100%',
     maxWidth: 420,
     alignItems: 'center',
     borderWidth: 1,
-    borderColor: Glass.borderStrong,
+    borderColor: glass.borderStrong,
   },
   upiIconHeader: {
-    marginBottom: Glass.space.md,
+    marginBottom: glass.space.md,
   },
   confirmTitle: {
-    fontSize: Glass.fontSize.xl,
-    fontWeight: Glass.fontWeight.extrabold,
-    color: Glass.text,
+    fontSize: glass.fontSize.xl,
+    fontWeight: glass.fontWeight.extrabold,
+    color: glass.text,
     textAlign: 'center',
   },
   upiAmountText: {
-    fontSize: Glass.fontSize.lg,
-    fontWeight: Glass.fontWeight.bold,
-    color: Glass.textSub,
-    marginBottom: Glass.space.lg,
+    fontSize: glass.fontSize.lg,
+    fontWeight: glass.fontWeight.bold,
+    color: glass.textSub,
+    marginBottom: glass.space.lg,
   },
   upiBankCard: {
     width: '100%',
-    marginVertical: Glass.space.md,
+    marginVertical: glass.space.md,
   },
   upiBankHeader: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    marginBottom: Glass.space.sm,
+    marginBottom: glass.space.sm,
   },
   upiBankName: {
-    fontSize: Glass.fontSize.md,
-    fontWeight: Glass.fontWeight.extrabold,
-    color: Glass.text,
+    fontSize: glass.fontSize.md,
+    fontWeight: glass.fontWeight.extrabold,
+    color: glass.text,
   },
   upiBankDetail: {
-    fontSize: Glass.fontSize.sm,
-    color: Glass.textMuted,
-    marginTop: Glass.space.sm,
+    fontSize: glass.fontSize.sm,
+    color: glass.textMuted,
+    marginTop: glass.space.sm,
   },
   upiQrWrapper: {
     alignItems: 'center',
-    marginVertical: Glass.space.md,
+    marginVertical: glass.space.md,
   },
   upiQrFrame: {
-    padding: Glass.space.sm,
-    backgroundColor: Glass.text,
-    borderRadius: Glass.radius.lg,
-    ...Glass.cardShadowElevated,
+    padding: glass.space.sm,
+    backgroundColor: '#FFFFFF',
+    borderRadius: glass.radius.lg,
+    ...glass.cardShadowElevated,
   },
   upiQrImage: {
     width: 150,
     height: 150,
-    borderRadius: Glass.radius.sm,
+    borderRadius: glass.radius.sm,
   },
   upiQrHint: {
-    fontSize: Glass.fontSize.xs,
-    color: Glass.textDim,
-    marginTop: Glass.space.sm,
-    fontWeight: Glass.fontWeight.bold,
+    fontSize: glass.fontSize.xs,
+    color: glass.textDim,
+    marginTop: glass.space.sm,
+    fontWeight: glass.fontWeight.bold,
   },
   upiQuickPayBtn: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    gap: Glass.space.sm,
-    backgroundColor: Glass.bgElevated,
+    gap: glass.space.sm,
+    backgroundColor: glass.bgElevated,
     borderWidth: 1,
-    borderColor: Glass.purple,
-    paddingVertical: Glass.space.sm,
-    borderRadius: Glass.radius.md,
-    marginBottom: Glass.space.md,
+    borderColor: glass.purple,
+    paddingVertical: glass.space.sm,
+    borderRadius: glass.radius.md,
+    marginBottom: glass.space.md,
     width: '100%',
   },
   upiQuickPayText: {
-    color: Glass.purple,
-    fontWeight: Glass.fontWeight.extrabold,
-    fontSize: Glass.fontSize.sm,
+    color: glass.purple,
+    fontWeight: glass.fontWeight.extrabold,
+    fontSize: glass.fontSize.sm,
   },
   upiRefInputBox: {
-    marginBottom: Glass.space.md,
+    marginBottom: glass.space.md,
   },
   upiRefLabel: {
-    fontSize: Glass.fontSize.xs,
-    fontWeight: Glass.fontWeight.extrabold,
-    color: Glass.purple,
+    fontSize: glass.fontSize.xs,
+    fontWeight: glass.fontWeight.extrabold,
+    color: glass.purple,
     letterSpacing: 0.5,
-    marginBottom: Glass.space.xs,
+    marginBottom: glass.space.xs,
   },
   upiInput: {
-    backgroundColor: Glass.bgInput,
-    borderRadius: Glass.radius.md,
+    backgroundColor: glass.bgInput,
+    borderRadius: glass.radius.md,
     borderWidth: 1,
-    borderColor: Glass.border,
-    paddingHorizontal: Glass.space.md,
-    paddingVertical: Glass.space.sm,
-    color: Glass.text,
-    fontSize: Glass.fontSize.md,
+    borderColor: glass.border,
+    paddingHorizontal: glass.space.md,
+    paddingVertical: glass.space.sm,
+    color: glass.text,
+    fontSize: glass.fontSize.md,
   },
   upiFeedback: {
-    padding: Glass.space.md,
-    borderRadius: Glass.radius.md,
-    marginBottom: Glass.space.md,
+    padding: glass.space.md,
+    borderRadius: glass.radius.md,
+    marginBottom: glass.space.md,
   },
   upiSuccess: {
-    backgroundColor: Glass.successDim,
+    backgroundColor: glass.successDim,
     borderWidth: 1,
-    borderColor: Glass.successBorder,
+    borderColor: glass.successBorder,
   },
   upiError: {
-    backgroundColor: Glass.dangerDim,
+    backgroundColor: glass.dangerDim,
     borderWidth: 1,
-    borderColor: Glass.dangerBorder,
+    borderColor: glass.dangerBorder,
   },
   upiFeedbackText: {
-    fontSize: Glass.fontSize.sm,
+    fontSize: glass.fontSize.sm,
     textAlign: 'center',
   },
   upiSuccessText: {
-    color: Glass.success,
+    color: glass.success,
   },
   upiErrorText: {
-    color: Glass.danger,
+    color: glass.danger,
   },
   verifyPayBtn: {
     width: '100%',
-    marginTop: Glass.space.sm,
+    marginTop: glass.space.sm,
   },
   verifyPayBtnText: {
-    color: Glass.bg,
-    fontSize: Glass.fontSize.lg,
-    fontWeight: Glass.fontWeight.extrabold,
+    color: '#FFFFFF',
+    fontSize: glass.fontSize.lg,
+    fontWeight: glass.fontWeight.extrabold,
   },
   confirmCheckCircle: {
     width: 60,
     height: 60,
-    borderRadius: Glass.radius.circle,
-    backgroundColor: Glass.purpleBright,
+    borderRadius: glass.radius.circle,
+    backgroundColor: glass.purpleBright,
     alignItems: 'center',
     justifyContent: 'center',
-    marginBottom: Glass.space.md,
+    marginBottom: glass.space.md,
   },
   confirmOrderNumber: {
-    fontSize: Glass.fontSize.lg,
-    fontWeight: Glass.fontWeight.bold,
-    color: Glass.purple,
-    marginTop: Glass.space.xs,
-    marginBottom: Glass.space.md,
+    fontSize: glass.fontSize.lg,
+    fontWeight: glass.fontWeight.bold,
+    color: glass.purple,
+    marginTop: glass.space.xs,
+    marginBottom: glass.space.md,
   },
   confirmDesc: {
-    fontSize: Glass.fontSize.sm,
-    color: Glass.textMuted,
+    fontSize: glass.fontSize.sm,
+    color: glass.textMuted,
     textAlign: 'center',
-    lineHeight: Glass.lineHeight.relaxed * Glass.fontSize.sm,
-    marginBottom: Glass.space.xl,
+    lineHeight: glass.lineHeight.relaxed * glass.fontSize.sm,
+    marginBottom: glass.space.xl,
   },
   confirmOtpBox: {
-    backgroundColor: Glass.purpleDim,
-    borderRadius: Glass.radius.lg,
-    paddingVertical: Glass.space.md,
-    paddingHorizontal: Glass.space.xl,
+    backgroundColor: glass.purpleDim,
+    borderRadius: glass.radius.lg,
+    paddingVertical: glass.space.md,
+    paddingHorizontal: glass.space.xl,
     alignItems: 'center',
     borderWidth: 1.5,
-    borderColor: Glass.purple,
-    marginBottom: Glass.space.md,
+    borderColor: glass.purple,
+    marginBottom: glass.space.md,
     width: '100%',
   },
   confirmOtpLabel: {
-    fontSize: Glass.fontSize.xs,
-    fontWeight: Glass.fontWeight.extrabold,
-    color: Glass.purple,
+    fontSize: glass.fontSize.xs,
+    fontWeight: glass.fontWeight.extrabold,
+    color: glass.purple,
     letterSpacing: 1,
-    marginBottom: Glass.space.xs,
+    marginBottom: glass.space.xs,
   },
   confirmOtpCode: {
     fontSize: 32,
-    fontWeight: Glass.fontWeight.black,
-    color: Glass.text,
+    fontWeight: glass.fontWeight.black,
+    color: glass.text,
     letterSpacing: 4,
   },
   confirmOutletBox: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: Glass.space.xs,
-    backgroundColor: Glass.purpleDim,
-    paddingHorizontal: Glass.space.sm,
-    paddingVertical: Glass.space.xs,
-    borderRadius: Glass.radius.sm,
-    marginBottom: Glass.space.md,
+    gap: glass.space.xs,
+    backgroundColor: glass.purpleDim,
+    paddingHorizontal: glass.space.sm,
+    paddingVertical: glass.space.xs,
+    borderRadius: glass.radius.sm,
+    marginBottom: glass.space.md,
   },
   confirmOutletText: {
-    fontSize: Glass.fontSize.xs,
-    color: Glass.textMuted,
+    fontSize: glass.fontSize.xs,
+    color: glass.textMuted,
   },
   confirmPaymentPill: {
-    paddingHorizontal: Glass.space.md,
-    paddingVertical: Glass.space.sm,
-    borderRadius: Glass.radius.md,
-    marginBottom: Glass.space.md,
+    paddingHorizontal: glass.space.md,
+    paddingVertical: glass.space.sm,
+    borderRadius: glass.radius.md,
+    marginBottom: glass.space.md,
     width: '100%',
     alignItems: 'center',
   },
   confirmPaymentCash: {
-    backgroundColor: Glass.goldDim,
+    backgroundColor: glass.goldDim,
     borderWidth: 1,
-    borderColor: Glass.gold,
+    borderColor: glass.gold,
   },
   confirmPaymentUpi: {
-    backgroundColor: Glass.tealDim,
+    backgroundColor: glass.tealDim,
     borderWidth: 1,
-    borderColor: Glass.teal,
+    borderColor: glass.teal,
   },
   confirmPaymentPillText: {
-    fontSize: Glass.fontSize.sm,
-    fontWeight: Glass.fontWeight.extrabold,
+    fontSize: glass.fontSize.sm,
+    fontWeight: glass.fontWeight.extrabold,
   },
   confirmPaymentCashText: {
-    color: Glass.gold,
+    color: glass.gold,
   },
   confirmPaymentUpiText: {
-    color: Glass.teal,
+    color: glass.teal,
   },
   doneBtn: {
     width: '100%',
-    marginTop: Glass.space.sm,
+    marginTop: glass.space.sm,
   },
   // Active Order Live Tracker Banner
   activeOrderBanner: {
-    borderRadius: Glass.radius.xl,
+    borderRadius: glass.radius.xl,
     borderWidth: 1.5,
-    borderColor: Glass.purple,
-    marginBottom: Glass.space.xl,
+    borderColor: glass.purple,
+    marginBottom: glass.space.xl,
     overflow: 'hidden',
   },
   activeOrderHeader: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    paddingHorizontal: Glass.space.md,
-    paddingVertical: Glass.space.sm,
-    backgroundColor: Glass.purpleDim,
+    paddingHorizontal: glass.space.md,
+    paddingVertical: glass.space.sm,
+    backgroundColor: glass.purpleDim,
     borderBottomWidth: 1,
-    borderBottomColor: Glass.border,
+    borderBottomColor: glass.border,
   },
   activeOrderHeaderLeft: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: Glass.space.sm,
+    gap: glass.space.sm,
   },
   activeOrderPulse: {
     width: 8,
     height: 8,
     borderRadius: 4,
-    backgroundColor: Glass.purplePink,
+    backgroundColor: glass.purplePink,
     // Animation handled by component
   },
   activeOrderHeading: {
-    fontSize: Glass.fontSize.sm,
-    fontWeight: Glass.fontWeight.extrabold,
-    color: Glass.purple,
+    fontSize: glass.fontSize.sm,
+    fontWeight: glass.fontWeight.extrabold,
+    color: glass.purple,
     letterSpacing: 0.5,
   },
   activeOrderBody: {
-    padding: Glass.space.md,
+    padding: glass.space.md,
   },
   activeOrderMainRow: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'flex-start',
-    marginBottom: Glass.space.md,
+    marginBottom: glass.space.md,
   },
   activeOrderNumber: {
-    fontSize: Glass.fontSize.lg,
-    fontWeight: Glass.fontWeight.extrabold,
-    color: Glass.text,
-    marginBottom: Glass.space.xs,
+    fontSize: glass.fontSize.lg,
+    fontWeight: glass.fontWeight.extrabold,
+    color: glass.text,
+    marginBottom: glass.space.xs,
   },
   activeOrderOwnerText: {
-    fontSize: Glass.fontSize.sm,
-    color: Glass.textMuted,
-    marginBottom: Glass.space.xs,
-    lineHeight: Glass.lineHeight.normal * Glass.fontSize.sm,
+    fontSize: glass.fontSize.sm,
+    color: glass.textMuted,
+    marginBottom: glass.space.xs,
+    lineHeight: glass.lineHeight.normal * glass.fontSize.sm,
   },
   activeOrderItemsSummary: {
-    fontSize: Glass.fontSize.sm,
-    color: Glass.textSub,
-    fontWeight: Glass.fontWeight.medium,
+    fontSize: glass.fontSize.sm,
+    color: glass.textSub,
+    fontWeight: glass.fontWeight.medium,
   },
   activeOtpCard: {
-    backgroundColor: Glass.purpleDim,
-    borderRadius: Glass.radius.lg,
-    paddingHorizontal: Glass.space.md,
-    paddingVertical: Glass.space.md,
+    backgroundColor: glass.purpleDim,
+    borderRadius: glass.radius.lg,
+    paddingHorizontal: glass.space.md,
+    paddingVertical: glass.space.md,
     alignItems: 'center',
     borderWidth: 1,
-    borderColor: Glass.purple,
+    borderColor: glass.purple,
     minWidth: 100,
   },
   activeOtpLabel: {
-    fontSize: Glass.fontSize.xs,
-    fontWeight: Glass.fontWeight.extrabold,
-    color: Glass.purple,
+    fontSize: glass.fontSize.xs,
+    fontWeight: glass.fontWeight.extrabold,
+    color: glass.purple,
     letterSpacing: 0.5,
-    marginBottom: Glass.space.xs,
+    marginBottom: glass.space.xs,
   },
   activeOtpCode: {
-    fontSize: Glass.fontSize.xl,
-    fontWeight: Glass.fontWeight.black,
-    color: Glass.text,
+    fontSize: glass.fontSize.xl,
+    fontWeight: glass.fontWeight.black,
+    color: glass.text,
     letterSpacing: 2,
   },
   activePaymentRow: {
@@ -1990,71 +1706,71 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     alignItems: 'center',
     flexWrap: 'wrap',
-    gap: Glass.space.md,
+    gap: glass.space.md,
   },
   activePaymentInfo: {
     flex: 1,
   },
   activePaymentTotal: {
-    fontSize: Glass.fontSize.lg,
-    fontWeight: Glass.fontWeight.extrabold,
-    color: Glass.text,
-    marginBottom: Glass.space.xs,
+    fontSize: glass.fontSize.lg,
+    fontWeight: glass.fontWeight.extrabold,
+    color: glass.text,
+    marginBottom: glass.space.xs,
   },
   activePaymentMethodText: {
-    fontSize: Glass.fontSize.sm,
-    color: Glass.textMuted,
+    fontSize: glass.fontSize.sm,
+    color: glass.textMuted,
   },
   // History
   historyCard: {
-    marginBottom: Glass.space.md,
+    marginBottom: glass.space.md,
   },
   historyTop: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    marginBottom: Glass.space.sm,
+    marginBottom: glass.space.sm,
   },
   historyOrderNum: {
-    fontSize: Glass.fontSize.md,
-    fontWeight: Glass.fontWeight.extrabold,
-    color: Glass.text,
+    fontSize: glass.fontSize.md,
+    fontWeight: glass.fontWeight.extrabold,
+    color: glass.text,
   },
   historyItemsText: {
-    fontSize: Glass.fontSize.sm,
-    color: Glass.textMuted,
-    marginBottom: Glass.space.md,
+    fontSize: glass.fontSize.sm,
+    color: glass.textMuted,
+    marginBottom: glass.space.md,
   },
   historyBottom: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    marginBottom: Glass.space.sm,
+    marginBottom: glass.space.sm,
   },
   historyTotal: {
-    fontSize: Glass.fontSize.md,
-    fontWeight: Glass.fontWeight.extrabold,
-    color: Glass.text,
+    fontSize: glass.fontSize.md,
+    fontWeight: glass.fontWeight.extrabold,
+    color: glass.text,
   },
   historyPayText: {
-    fontSize: Glass.fontSize.sm,
-    color: Glass.textMuted,
+    fontSize: glass.fontSize.sm,
+    color: glass.textMuted,
   },
   historyOtpRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: Glass.space.xs,
-    paddingTop: Glass.space.sm,
+    gap: glass.space.xs,
+    paddingTop: glass.space.sm,
     borderTopWidth: 1,
-    borderTopColor: Glass.borderSubtle,
+    borderTopColor: glass.borderSubtle,
   },
   historyOtpLabel: {
-    fontSize: Glass.fontSize.sm,
-    color: Glass.textMuted,
+    fontSize: glass.fontSize.sm,
+    color: glass.textMuted,
   },
   historyOtpValue: {
-    fontSize: Glass.fontSize.sm,
-    fontWeight: Glass.fontWeight.extrabold,
-    color: Glass.purple,
+    fontSize: glass.fontSize.sm,
+    fontWeight: glass.fontWeight.extrabold,
+    color: glass.purple,
   },
 });

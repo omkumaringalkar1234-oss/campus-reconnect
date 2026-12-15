@@ -2,97 +2,24 @@ import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
 import {
-    ActivityIndicator,
-    Animated,
-    Dimensions,
-    Easing,
-    KeyboardAvoidingView,
-    Platform,
-    Pressable,
-    ScrollView,
-    StyleSheet,
-    Text,
-    TextInput,
-    View,
+  ActivityIndicator,
+  Animated,
+  Easing,
+  KeyboardAvoidingView,
+  Platform,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  TextInput,
+  View,
 } from 'react-native';
+import { LinearGradient } from 'expo-linear-gradient';
 
 import { useAuth } from '@/context/auth-context';
+import { useAppTheme } from '@/context/theme-context';
 
-const { width: SCREEN_W, height: SCREEN_H } = Dimensions.get('window');
-
-// ─── Animated Orb ────────────────────────────────────────────────────────────
-function Orb({
-  color,
-  size,
-  startX,
-  startY,
-  duration,
-  delay = 0,
-}: {
-  color: string;
-  size: number;
-  startX: number;
-  startY: number;
-  duration: number;
-  delay?: number;
-}) {
-  const posX = useRef(new Animated.Value(startX)).current;
-  const posY = useRef(new Animated.Value(startY)).current;
-  const scale = useRef(new Animated.Value(1)).current;
-  const opacity = useRef(new Animated.Value(0)).current;
-
-  useEffect(() => {
-    const rand = (min: number, max: number) => Math.random() * (max - min) + min;
-
-    Animated.timing(opacity, {
-      toValue: 0.55,
-      duration: 1200,
-      delay,
-      useNativeDriver: true,
-    }).start();
-
-    const animate = () => {
-      Animated.parallel([
-        Animated.sequence([
-          Animated.timing(posX, { toValue: startX + rand(-120, 120), duration, easing: Easing.inOut(Easing.sin), useNativeDriver: true }),
-          Animated.timing(posX, { toValue: startX + rand(-120, 120), duration, easing: Easing.inOut(Easing.sin), useNativeDriver: true }),
-          Animated.timing(posX, { toValue: startX, duration, easing: Easing.inOut(Easing.sin), useNativeDriver: true }),
-        ]),
-        Animated.sequence([
-          Animated.timing(posY, { toValue: startY + rand(-140, 140), duration: duration * 1.15, easing: Easing.inOut(Easing.sin), useNativeDriver: true }),
-          Animated.timing(posY, { toValue: startY + rand(-140, 140), duration: duration * 1.15, easing: Easing.inOut(Easing.sin), useNativeDriver: true }),
-          Animated.timing(posY, { toValue: startY, duration: duration * 1.15, easing: Easing.inOut(Easing.sin), useNativeDriver: true }),
-        ]),
-        Animated.sequence([
-          Animated.timing(scale, { toValue: rand(0.85, 1.3), duration: duration * 0.9, easing: Easing.inOut(Easing.quad), useNativeDriver: true }),
-          Animated.timing(scale, { toValue: rand(0.75, 1.15), duration: duration * 0.9, easing: Easing.inOut(Easing.quad), useNativeDriver: true }),
-          Animated.timing(scale, { toValue: 1, duration: duration * 0.9, easing: Easing.inOut(Easing.quad), useNativeDriver: true }),
-        ]),
-      ]).start(animate);
-    };
-
-    const t = setTimeout(animate, delay);
-    return () => clearTimeout(t);
-  }, []);
-
-  return (
-    <Animated.View
-      style={[
-        styles.orb,
-        {
-          width: size,
-          height: size,
-          borderRadius: size / 2,
-          backgroundColor: color,
-          opacity,
-          transform: [{ translateX: posX }, { translateY: posY }, { scale }],
-        },
-      ]}
-    />
-  );
-}
-
-// ─── Glass Input ─────────────────────────────────────────────────────────────
+// ─── Design System Glass Input ─────────────────────────────────────────────
 function GlassInput({
   icon,
   placeholder,
@@ -115,55 +42,52 @@ function GlassInput({
   onTogglePassword?: () => void;
 }) {
   const [focused, setFocused] = useState(false);
-  const focusAnim = useRef(new Animated.Value(0)).current;
-
-  const onFocus = () => {
-    setFocused(true);
-    Animated.timing(focusAnim, { toValue: 1, duration: 200, useNativeDriver: false }).start();
-  };
-  const onBlur = () => {
-    setFocused(false);
-    Animated.timing(focusAnim, { toValue: 0, duration: 200, useNativeDriver: false }).start();
-  };
-
-  const borderColor = focusAnim.interpolate({ inputRange: [0, 1], outputRange: ['rgba(255,255,255,0.14)', 'rgba(196,170,255,0.75)'] });
-  const bgColor = focusAnim.interpolate({ inputRange: [0, 1], outputRange: ['rgba(255,255,255,0.06)', 'rgba(196,170,255,0.1)'] });
+  const { glass } = useAppTheme();
 
   return (
-    <Animated.View style={[styles.glassInputWrap, { borderColor, backgroundColor: bgColor }]}>
+    <View
+      style={[
+        styles.glassInputWrap,
+        {
+          backgroundColor: focused ? glass.purpleDim : glass.bgInput,
+          borderColor: focused ? glass.purpleBright : glass.border,
+        },
+      ]}
+    >
       <Ionicons
         name={icon}
-        size={18}
-        color={focused ? '#C4AAFF' : 'rgba(255,255,255,0.38)'}
+        size={20}
+        color={focused ? glass.purpleBright : glass.textDim}
         style={{ marginRight: 10 }}
       />
       <TextInput
-        style={[styles.glassInput, showPasswordToggle && { flex: 1, paddingRight: 4 }]}
+        style={[styles.glassInput, { color: glass.text }]}
         placeholder={placeholder}
-        placeholderTextColor="rgba(255,255,255,0.28)"
+        placeholderTextColor={glass.textDim}
         value={value}
         onChangeText={onChangeText}
-        onFocus={onFocus}
-        onBlur={onBlur}
         secureTextEntry={secureTextEntry}
-        keyboardType={keyboardType || 'default'}
+        keyboardType={keyboardType}
         autoCapitalize="none"
         autoCorrect={false}
+        onFocus={() => setFocused(true)}
+        onBlur={() => setFocused(false)}
       />
       {showPasswordToggle && (
         <Pressable
           onPress={onTogglePassword}
-          hitSlop={10}
+          hitSlop={8}
           style={styles.eyeToggleBtn}
+          accessibilityLabel={isPasswordVisible ? 'Hide password' : 'Show password'}
         >
           <Ionicons
-            name={isPasswordVisible ? 'eye-off' : 'eye'}
-            size={18}
-            color={isPasswordVisible ? '#C4AAFF' : 'rgba(255,255,255,0.45)'}
+            name={isPasswordVisible ? 'eye-off-outline' : 'eye-outline'}
+            size={20}
+            color={glass.textDim}
           />
         </Pressable>
       )}
-    </Animated.View>
+    </View>
   );
 }
 
@@ -171,6 +95,7 @@ function GlassInput({
 export default function LoginScreen() {
   const router = useRouter();
   const { login } = useAuth();
+  const { isDark, glass, toggleTheme } = useAppTheme();
 
   const [identifier, setIdentifier] = useState('');
   const [password, setPassword] = useState('');
@@ -178,31 +103,24 @@ export default function LoginScreen() {
   const [submitting, setSubmitting] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
 
-  // Card entrance animation
+  // Card entrance animation (smooth spring)
   const cardAnim = useRef(new Animated.Value(0)).current;
-  const cardScale = useRef(new Animated.Value(0.88)).current;
 
   useEffect(() => {
-    Animated.parallel([
-      Animated.timing(cardAnim, { toValue: 1, duration: 700, delay: 300, easing: Easing.out(Easing.back(1.1)), useNativeDriver: true }),
-      Animated.spring(cardScale, { toValue: 1, delay: 300, tension: 65, friction: 9, useNativeDriver: true }),
-    ]).start();
+    Animated.timing(cardAnim, {
+      toValue: 1,
+      duration: 350,
+      easing: Easing.out(Easing.ease),
+      useNativeDriver: true,
+    }).start();
   }, []);
 
   const getFriendlyError = (err: any): string => {
     const rawMsg = err?.message || (typeof err === 'string' ? err : '');
-    if (rawMsg.includes('Incorrect password for Student account')) {
-      return '❌ ' + rawMsg;
-    }
-    if (rawMsg.includes('Incorrect password for Super Admin account')) {
-      return '❌ ' + rawMsg;
-    }
-    if (rawMsg.includes('Incorrect password for College Admin account')) {
-      return '❌ ' + rawMsg;
-    }
-    if (rawMsg.includes('Incorrect password for Canteen Owner account')) {
-      return '❌ ' + rawMsg;
-    }
+    if (rawMsg.includes('Student account')) return '❌ ' + rawMsg;
+    if (rawMsg.includes('Super Admin account')) return '❌ ' + rawMsg;
+    if (rawMsg.includes('College Admin account')) return '❌ ' + rawMsg;
+    if (rawMsg.includes('Food Court Staff account') || rawMsg.includes('Canteen Owner')) return '❌ ' + rawMsg;
     const code = err?.code || '';
     const extracted = code || (rawMsg.match(/\((auth\/[^)]+)\)/)?.[1] || '');
     if (extracted === 'auth/too-many-requests') return '🔒 Account temporarily locked. Try again in a few minutes.';
@@ -221,8 +139,14 @@ export default function LoginScreen() {
     setErrorMsg('');
     const cleanId = identifier.trim();
     const cleanPass = password.trim();
-    if (!cleanId || !cleanPass) { setErrorMsg('Please enter your email / ID and password.'); return; }
-    if (cleanPass.length < 6) { setErrorMsg('Password must be at least 6 characters.'); return; }
+    if (!cleanId || !cleanPass) {
+      setErrorMsg('Please enter your email / ID and password.');
+      return;
+    }
+    if (cleanPass.length < 6) {
+      setErrorMsg('Password must be at least 6 characters.');
+      return;
+    }
     try {
       setSubmitting(true);
       await login(cleanId, cleanPass);
@@ -235,24 +159,25 @@ export default function LoginScreen() {
     }
   };
 
-  const cardTranslateY = cardAnim.interpolate({ inputRange: [0, 1], outputRange: [40, 0] });
-
   return (
-    <View style={styles.root}>
-      {/* ── 3D Animated Orbs ─────────────────────────────────────────── */}
-      <View style={StyleSheet.absoluteFill} pointerEvents="none">
-        <Orb color="#C84BFF" size={320} startX={-80}          startY={-60}           duration={7000} delay={0} />
-        <Orb color="#FF4BA6" size={260} startX={SCREEN_W-140} startY={60}            duration={8500} delay={300} />
-        <Orb color="#FF8A3D" size={180} startX={SCREEN_W-60}  startY={SCREEN_H-180}  duration={6200} delay={600} />
-        <Orb color="#4B8EFF" size={210} startX={-40}          startY={SCREEN_H-220}  duration={9000} delay={900} />
-        <Orb color="#FF4BD8" size={130} startX={SCREEN_W/2-60} startY={SCREEN_H*0.35} duration={5400} delay={400} />
-        <Orb color="#7B4BFF" size={160} startX={SCREEN_W*0.65} startY={SCREEN_H*0.55} duration={7800} delay={200} />
-        <Orb color="#4BFFE8" size={100} startX={SCREEN_W*0.2} startY={SCREEN_H*0.2}  duration={6800} delay={1200} />
-      </View>
+    <View style={[styles.root, { backgroundColor: glass.bg }]}>
+      {/* ── High-performance static gradient backdrop ───────────────────── */}
+      <LinearGradient
+        colors={
+          isDark
+            ? ['rgba(124, 77, 255, 0.15)', 'rgba(10, 12, 20, 0.5)', 'transparent']
+            : ['rgba(108, 92, 231, 0.10)', 'rgba(240, 242, 248, 0.6)', 'transparent']
+        }
+        start={{ x: 0, y: 0 }}
+        end={{ x: 1, y: 0.9 }}
+        style={StyleSheet.absoluteFill}
+        pointerEvents="none"
+      />
 
-      <View style={styles.backdropOverlay} pointerEvents="none" />
-
-      <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
+      <KeyboardAvoidingView
+        style={{ flex: 1 }}
+        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+      >
         <ScrollView
           contentContainerStyle={styles.scrollContent}
           keyboardShouldPersistTaps="handled"
@@ -262,34 +187,107 @@ export default function LoginScreen() {
           <Animated.View
             style={[
               styles.brandRow,
-              { opacity: cardAnim, transform: [{ translateY: cardAnim.interpolate({ inputRange: [0,1], outputRange: [-30,0] }) }] },
+              {
+                width: '100%',
+                maxWidth: 440,
+                justifyContent: 'space-between',
+                opacity: cardAnim,
+                transform: [
+                  {
+                    translateY: cardAnim.interpolate({
+                      inputRange: [0, 1],
+                      outputRange: [-16, 0],
+                    }),
+                  },
+                ],
+              },
             ]}
           >
-            <View style={styles.brandIconRing}>
-              <Ionicons name="school" size={26} color="#C4AAFF" />
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 14 }}>
+              <View
+                style={[
+                  styles.brandIconRing,
+                  {
+                    backgroundColor: glass.purpleDim,
+                    borderColor: glass.borderPurple,
+                  },
+                ]}
+              >
+                <Ionicons name="school" size={26} color={glass.purpleBright} />
+              </View>
+              <View>
+                <Text style={[styles.brandName, { color: glass.text }]}>
+                  CAMPUS CONNECT
+                </Text>
+                <Text style={[styles.brandTagline, { color: glass.textDim }]}>
+                  Your Campus. Connected.
+                </Text>
+              </View>
             </View>
-            <View>
-              <Text style={styles.brandName}>CAMPUS CONNECT</Text>
-              <Text style={styles.brandTagline}>Your Campus. Connected.</Text>
-            </View>
+            <Pressable
+              accessibilityLabel={isDark ? 'Switch to light mode' : 'Switch to dark mode'}
+              onPress={toggleTheme}
+              style={{
+                flexDirection: 'row',
+                alignItems: 'center',
+                gap: 5,
+                paddingHorizontal: 10,
+                paddingVertical: 7,
+                borderRadius: 12,
+                backgroundColor: glass.bgCard,
+                borderWidth: 1,
+                borderColor: glass.borderPurple,
+              }}
+            >
+              <Ionicons
+                name={isDark ? 'sunny-outline' : 'moon-outline'}
+                size={15}
+                color={isDark ? glass.gold : glass.purpleBright}
+              />
+              <Text style={{ fontSize: 12, fontWeight: '700', color: glass.text }}>
+                {isDark ? 'Light' : 'Dark'}
+              </Text>
+            </Pressable>
           </Animated.View>
 
           {/* Glass Card */}
           <Animated.View
             style={[
               styles.glassCard,
-              { opacity: cardAnim, transform: [{ scale: cardScale }, { translateY: cardTranslateY }] },
+              {
+                opacity: cardAnim,
+                backgroundColor: glass.bgCard,
+                borderColor: glass.border,
+                transform: [
+                  {
+                    translateY: cardAnim.interpolate({
+                      inputRange: [0, 1],
+                      outputRange: [16, 0],
+                    }),
+                  },
+                ],
+              },
             ]}
           >
             <View style={styles.glassCardInner}>
-              {/* Error */}
+              {/* Error Banner */}
               {!!errorMsg && (
-                <View style={styles.errorBanner}>
-                  <Text style={styles.errorBannerText}>{errorMsg}</Text>
+                <View
+                  style={[
+                    styles.errorBanner,
+                    {
+                      backgroundColor: glass.dangerDim,
+                      borderColor: glass.dangerBorder,
+                    },
+                  ]}
+                >
+                  <Text style={[styles.errorBannerText, { color: glass.danger }]}>
+                    {errorMsg}
+                  </Text>
                 </View>
               )}
 
-              {/* Identifier input */}
+              {/* Identifier Input */}
               <GlassInput
                 icon="person-outline"
                 placeholder="PRN, email, student ID, or username"
@@ -298,9 +296,11 @@ export default function LoginScreen() {
                 keyboardType="email-address"
               />
 
-              <Text style={styles.helperText}>Use a PRN like RBT26IT18 to auto-detect your section and timetable.</Text>
+              <Text style={[styles.helperText, { color: glass.textDim }]}>
+                Use a PRN like RBT26IT18 to auto-detect your section and timetable.
+              </Text>
 
-              {/* Password */}
+              {/* Password Input */}
               <GlassInput
                 icon="lock-closed-outline"
                 placeholder="Password"
@@ -312,9 +312,13 @@ export default function LoginScreen() {
                 onTogglePassword={() => setShowPassword((prev) => !prev)}
               />
 
-              {/* Sign In button */}
+              {/* Sign In Button */}
               <Pressable
-                style={({ pressed }) => [styles.signInBtn, (submitting || pressed) && { opacity: 0.85 }]}
+                style={({ pressed }) => [
+                  styles.signInBtn,
+                  { backgroundColor: glass.purpleBright },
+                  (submitting || pressed) && { opacity: 0.85 },
+                ]}
                 onPress={handleLogin}
                 disabled={submitting}
               >
@@ -323,11 +327,15 @@ export default function LoginScreen() {
                 ) : (
                   <>
                     <Text style={styles.signInBtnText}>Sign In</Text>
-                    <Ionicons name="arrow-forward" size={16} color="#fff" style={{ marginLeft: 8 }} />
+                    <Ionicons
+                      name="arrow-forward"
+                      size={16}
+                      color="#fff"
+                      style={{ marginLeft: 8 }}
+                    />
                   </>
                 )}
               </Pressable>
-
             </View>
           </Animated.View>
         </ScrollView>
@@ -339,102 +347,73 @@ export default function LoginScreen() {
 const styles = StyleSheet.create({
   root: {
     flex: 1,
-    backgroundColor: '#0A0010',
-  },
-  orb: {
-    position: 'absolute',
-    ...Platform.select({
-      web: { filter: 'blur(72px)' } as any,
-      default: {
-        shadowColor: '#C84BFF',
-        shadowOffset: { width: 0, height: 0 },
-        shadowOpacity: 0.6,
-        shadowRadius: 70,
-      },
-    }),
-  },
-  backdropOverlay: {
-    ...StyleSheet.absoluteFillObject,
-    backgroundColor: 'rgba(6,0,16,0.45)',
   },
   scrollContent: {
     flexGrow: 1,
     justifyContent: 'center',
     alignItems: 'center',
     paddingHorizontal: 20,
-    paddingVertical: 60,
+    paddingVertical: 40,
   },
   // Brand
   brandRow: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 14,
-    marginBottom: 28,
+    marginBottom: 24,
     alignSelf: 'center',
   },
   brandIconRing: {
-    width: 52,
-    height: 52,
-    borderRadius: 17,
-    backgroundColor: 'rgba(196,170,255,0.12)',
+    width: 50,
+    height: 50,
+    borderRadius: 16,
     borderWidth: 1.5,
-    borderColor: 'rgba(196,170,255,0.35)',
     alignItems: 'center',
     justifyContent: 'center',
   },
   brandName: {
     fontSize: 18,
-    fontWeight: '900',
-    color: '#FFFFFF',
-    letterSpacing: 2,
+    fontWeight: '800',
+    letterSpacing: 1.5,
   },
   brandTagline: {
     fontSize: 12,
     fontWeight: '500',
-    color: 'rgba(196,170,255,0.7)',
-    marginTop: 1,
-    letterSpacing: 0.5,
+    marginTop: 2,
+    letterSpacing: 0.4,
   },
   // Glass Card
   glassCard: {
     width: '100%',
     maxWidth: 440,
-    borderRadius: 28,
+    borderRadius: 24,
+    borderWidth: 1,
     overflow: 'hidden',
     ...Platform.select({
       web: {
-        backdropFilter: 'blur(40px)',
-        WebkitBackdropFilter: 'blur(40px)',
-        boxShadow: '0 24px 80px rgba(0,0,0,0.55), inset 0 1px 0 rgba(255,255,255,0.12)',
+        boxShadow: '0 12px 32px rgba(0,0,0,0.22)',
       } as any,
       default: {
         shadowColor: '#000',
-        shadowOffset: { width: 0, height: 16 },
-        shadowOpacity: 0.5,
-        shadowRadius: 40,
-        elevation: 20,
+        shadowOffset: { width: 0, height: 8 },
+        shadowOpacity: 0.25,
+        shadowRadius: 16,
+        elevation: 8,
       },
     }),
   },
   glassCardInner: {
-    backgroundColor: 'rgba(255,255,255,0.07)',
-    borderRadius: 28,
-    borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.14)',
-    padding: 28,
+    padding: 24,
   },
   // Error
   errorBanner: {
-    backgroundColor: 'rgba(255,80,80,0.12)',
     borderWidth: 1,
-    borderColor: 'rgba(255,80,80,0.35)',
     borderRadius: 12,
     paddingHorizontal: 14,
     paddingVertical: 10,
     marginBottom: 16,
   },
   errorBannerText: {
-    color: '#FF8080',
     fontSize: 13,
     lineHeight: 18,
     fontWeight: '500',
@@ -446,16 +425,14 @@ const styles = StyleSheet.create({
     borderWidth: 1.5,
     borderRadius: 14,
     paddingHorizontal: 14,
-    paddingVertical: Platform.OS === 'ios' ? 14 : 0,
     minHeight: 52,
     marginBottom: 14,
   },
   glassInput: {
     flex: 1,
-    color: '#FFFFFF',
     fontSize: 15,
     fontWeight: '500',
-    paddingVertical: Platform.OS === 'android' ? 12 : 0,
+    paddingVertical: Platform.OS === 'android' ? 10 : 12,
   },
   eyeToggleBtn: {
     padding: 6,
@@ -464,7 +441,6 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   helperText: {
-    color: 'rgba(196,170,255,0.72)',
     fontSize: 12,
     fontWeight: '500',
     marginBottom: 14,
@@ -475,29 +451,27 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    borderRadius: 16,
-    paddingVertical: 16,
+    borderRadius: 14,
+    paddingVertical: 15,
     marginTop: 6,
-    marginBottom: 18,
+    marginBottom: 8,
     ...Platform.select({
       web: {
-        backgroundImage: 'linear-gradient(135deg, #9B5CFF 0%, #FF4BA6 100%)',
-        boxShadow: '0 8px 32px rgba(155,92,255,0.45)',
+        boxShadow: '0 6px 20px rgba(124, 77, 255, 0.35)',
       } as any,
       default: {
-        backgroundColor: '#9B5CFF',
-        shadowColor: '#9B5CFF',
-        shadowOffset: { width: 0, height: 8 },
-        shadowOpacity: 0.5,
-        shadowRadius: 20,
-        elevation: 10,
+        shadowColor: '#7C4DFF',
+        shadowOffset: { width: 0, height: 4 },
+        shadowOpacity: 0.35,
+        shadowRadius: 12,
+        elevation: 6,
       },
     }),
   },
   signInBtnText: {
     color: '#FFFFFF',
     fontSize: 16,
-    fontWeight: '800',
-    letterSpacing: 0.4,
+    fontWeight: '700',
+    letterSpacing: 0.3,
   },
 });

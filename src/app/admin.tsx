@@ -1,6 +1,6 @@
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
-import React, { useState, useEffect } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   Alert,
   Modal,
@@ -14,8 +14,9 @@ import {
 } from 'react-native';
 
 import { Spatial360Viewer } from '@/components/spatial-360-viewer';
-import { CampusTheme } from '@/constants/theme';
+import { GlassTheme } from '@/constants/glass-theme';
 import { useAuth } from '@/context/auth-context';
+import { useAppTheme } from '@/context/theme-context';
 import { DataService } from '@/services/data-service';
 import {
   Room,
@@ -32,6 +33,22 @@ import {
 export default function CollegeAdminScreen() {
   const router = useRouter();
   const { college, profile, logout } = useAuth();
+  const { glass, isDark, toggleTheme } = useAppTheme();
+  const styles = useMemo(() => createStyles(glass, isDark), [glass, isDark]);
+  const themeColors = useMemo(
+    () => ({
+      background: '#FFFFFF',
+      primary: glass.purpleBright,
+      text: glass.text,
+      textMuted: glass.textSub,
+      textDim: glass.textMuted,
+      warning: glass.warning,
+      danger: glass.danger,
+      success: glass.success,
+      purple: glass.purple,
+    }),
+    [glass]
+  );
 
   const [activeTab, setActiveTab] = useState<
     'overview' | '360' | 'canteen' | 'rooms' | 'students' | 'faculty' | 'notices' | 'staff'
@@ -768,7 +785,7 @@ export default function CollegeAdminScreen() {
       <View style={styles.header}>
         <View style={styles.headerLeft}>
           <View style={styles.badge}>
-            <Ionicons name="shield-checkmark" size={18} color={CampusTheme.colors.background} />
+            <Ionicons name="shield-checkmark" size={18} color={themeColors.background} />
           </View>
           <View>
             <Text style={styles.headerTitle}>COLLEGE ADMINISTRATION</Text>
@@ -779,12 +796,24 @@ export default function CollegeAdminScreen() {
         </View>
 
         <View style={styles.headerRight}>
+          <Pressable
+            accessibilityLabel={isDark ? 'Switch to light mode' : 'Switch to dark mode'}
+            style={styles.themeToggleBtn}
+            onPress={toggleTheme}
+          >
+            <Ionicons
+              name={isDark ? 'sunny-outline' : 'moon-outline'}
+              size={15}
+              color={isDark ? glass.gold : glass.purpleBright}
+            />
+            <Text style={styles.themeToggleText}>{isDark ? 'Light' : 'Dark'}</Text>
+          </Pressable>
           <Pressable style={styles.portalBtn} onPress={() => router.replace('/login')}>
-            <Ionicons name="swap-horizontal" size={15} color={CampusTheme.colors.primary} />
+            <Ionicons name="swap-horizontal" size={15} color={themeColors.primary} />
             <Text style={styles.portalBtnText}>Switch</Text>
           </Pressable>
           <Pressable style={styles.logoutBtn} onPress={logout}>
-            <Ionicons name="log-out-outline" size={18} color={CampusTheme.colors.danger} />
+            <Ionicons name="log-out-outline" size={18} color={themeColors.danger} />
           </Pressable>
         </View>
       </View>
@@ -803,7 +832,7 @@ export default function CollegeAdminScreen() {
                 <Ionicons
                   name={t.icon as any}
                   size={15}
-                  color={isActive ? CampusTheme.colors.background : CampusTheme.colors.textMuted}
+                  color={isActive ? themeColors.background : themeColors.textMuted}
                 />
                 <Text style={[styles.tabLabel, isActive && styles.activeTabLabel]}>
                   {t.label}
@@ -833,8 +862,8 @@ export default function CollegeAdminScreen() {
                 onPress={() => setActiveTab('rooms')}
               >
                 <View style={styles.metricHeaderRow}>
-                  <Ionicons name="business" size={24} color={CampusTheme.colors.primary} />
-                  <Ionicons name="chevron-forward" size={16} color={CampusTheme.colors.textMuted} />
+                  <Ionicons name="business" size={24} color={themeColors.primary} />
+                  <Ionicons name="chevron-forward" size={16} color={themeColors.textMuted} />
                 </View>
                 <Text style={styles.metricNumber}>{rooms.length}</Text>
                 <Text style={styles.metricLabel}>Rooms & Labs</Text>
@@ -847,8 +876,8 @@ export default function CollegeAdminScreen() {
                 onPress={() => setActiveTab('360')}
               >
                 <View style={styles.metricHeaderRow}>
-                  <Ionicons name="image" size={24} color={CampusTheme.colors.primary} />
-                  <Ionicons name="chevron-forward" size={16} color={CampusTheme.colors.textMuted} />
+                  <Ionicons name="image" size={24} color={themeColors.primary} />
+                  <Ionicons name="chevron-forward" size={16} color={themeColors.textMuted} />
                 </View>
                 <Text style={styles.metricNumber}>{locations360.length}</Text>
                 <Text style={styles.metricLabel}>360° Clear Pano Spots</Text>
@@ -862,7 +891,7 @@ export default function CollegeAdminScreen() {
               >
                 <View style={styles.metricHeaderRow}>
                   <Ionicons name="people" size={24} color="#60A5FA" />
-                  <Ionicons name="chevron-forward" size={16} color={CampusTheme.colors.textMuted} />
+                  <Ionicons name="chevron-forward" size={16} color={themeColors.textMuted} />
                 </View>
                 <Text style={styles.metricNumber}>{faculty.length}</Text>
                 <Text style={styles.metricLabel}>Faculty & Staff</Text>
@@ -876,7 +905,7 @@ export default function CollegeAdminScreen() {
               >
                 <View style={styles.metricHeaderRow}>
                   <Ionicons name="fast-food" size={24} color="#F472B6" />
-                  <Ionicons name="chevron-forward" size={16} color={CampusTheme.colors.textMuted} />
+                  <Ionicons name="chevron-forward" size={16} color={themeColors.textMuted} />
                 </View>
                 <Text style={styles.metricNumber}>{canteenOwners.length}</Text>
                 <Text style={styles.metricLabel}>Food Court Owners</Text>
@@ -890,7 +919,7 @@ export default function CollegeAdminScreen() {
               >
                 <View style={styles.metricHeaderRow}>
                   <Ionicons name="school" size={24} color="#A78BFA" />
-                  <Ionicons name="chevron-forward" size={16} color={CampusTheme.colors.textMuted} />
+                  <Ionicons name="chevron-forward" size={16} color={themeColors.textMuted} />
                 </View>
                 <Text style={styles.metricNumber}>{students.length}</Text>
                 <Text style={styles.metricLabel}>Registered Students</Text>
@@ -905,7 +934,7 @@ export default function CollegeAdminScreen() {
                 style={styles.actionCard}
                 onPress={handleOpenAddRoom}
               >
-                <Ionicons name="business" size={20} color={CampusTheme.colors.primary} />
+                <Ionicons name="business" size={20} color={themeColors.primary} />
                 <Text style={styles.actionCardText}>+ Add Room</Text>
               </Pressable>
 
@@ -937,7 +966,7 @@ export default function CollegeAdminScreen() {
                 style={styles.actionCard}
                 onPress={handleOpenAddNotice}
               >
-                <Ionicons name="megaphone" size={20} color={CampusTheme.colors.warning} />
+                <Ionicons name="megaphone" size={20} color={themeColors.warning} />
                 <Text style={styles.actionCardText}>Publish Notice</Text>
               </Pressable>
             </View>
@@ -961,14 +990,14 @@ export default function CollegeAdminScreen() {
                   style={styles.secondaryBtn}
                   onPress={() => setShowDeptModal(true)}
                 >
-                  <Ionicons name="albums-outline" size={15} color={CampusTheme.colors.primary} />
+                  <Ionicons name="albums-outline" size={15} color={themeColors.primary} />
                   <Text style={styles.secondaryBtnText}>Departments</Text>
                 </Pressable>
                 <Pressable
                   style={styles.addSpotBtn}
                   onPress={handleOpenAddRoom}
                 >
-                  <Ionicons name="add-circle" size={16} color={CampusTheme.colors.background} />
+                  <Ionicons name="add-circle" size={16} color={themeColors.background} />
                   <Text style={styles.addSpotBtnText}>+ Add Room</Text>
                 </Pressable>
               </View>
@@ -1000,7 +1029,7 @@ export default function CollegeAdminScreen() {
                   onPress={() => setSelectedRoomDetails(room)}
                 >
                   <View style={styles.itemIconBox}>
-                    <Ionicons name="business" size={22} color={CampusTheme.colors.primary} />
+                    <Ionicons name="business" size={22} color={themeColors.primary} />
                   </View>
                   <View style={styles.itemMain}>
                     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
@@ -1014,7 +1043,7 @@ export default function CollegeAdminScreen() {
                     </Text>
                     {room.departmentTeacher ? (
                       <View style={styles.teacherBadgeRow}>
-                        <Ionicons name="person-circle-outline" size={13} color={CampusTheme.colors.primary} />
+                        <Ionicons name="person-circle-outline" size={13} color={themeColors.primary} />
                         <Text style={styles.teacherInChargeText}>
                           Teacher In-Charge: {room.departmentTeacher}
                         </Text>
@@ -1034,7 +1063,7 @@ export default function CollegeAdminScreen() {
                       }}
                       hitSlop={6}
                     >
-                      <Ionicons name="create-outline" size={16} color={CampusTheme.colors.primary} />
+                      <Ionicons name="create-outline" size={16} color={themeColors.primary} />
                     </Pressable>
                     <Pressable
                       style={styles.iconActionBtn}
@@ -1044,7 +1073,7 @@ export default function CollegeAdminScreen() {
                       }}
                       hitSlop={6}
                     >
-                      <Ionicons name="trash-outline" size={16} color={CampusTheme.colors.danger} />
+                      <Ionicons name="trash-outline" size={16} color={themeColors.danger} />
                     </Pressable>
                   </View>
                 </Pressable>
@@ -1052,7 +1081,7 @@ export default function CollegeAdminScreen() {
 
               {filteredRooms.length === 0 && (
                 <View style={styles.emptyBox}>
-                  <Ionicons name="business-outline" size={32} color={CampusTheme.colors.textMuted} />
+                  <Ionicons name="business-outline" size={32} color={themeColors.textMuted} />
                   <Text style={styles.emptyText}>No rooms found for {selectedDepartmentFilter}.</Text>
                 </View>
               )}
@@ -1076,7 +1105,7 @@ export default function CollegeAdminScreen() {
                 style={styles.addSpotBtn}
                 onPress={handleOpenAddCanteenOwner}
               >
-                <Ionicons name="person-add" size={16} color={CampusTheme.colors.background} />
+                <Ionicons name="person-add" size={16} color={themeColors.background} />
                 <Text style={styles.addSpotBtnText}>+ Add Staff</Text>
               </Pressable>
             </View>
@@ -1085,11 +1114,11 @@ export default function CollegeAdminScreen() {
             <View style={{ flexDirection: 'row', gap: 10, marginTop: 10, marginBottom: 4, flexWrap: 'wrap' }}>
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}>
                 <View style={{ width: 10, height: 10, borderRadius: 5, backgroundColor: '#22C55E' }} />
-                <Text style={{ color: CampusTheme.colors.textMuted, fontSize: 11 }}>Central Food Court (Stalls 1–4)</Text>
+                <Text style={{ color: themeColors.textMuted, fontSize: 11 }}>Central Food Court (Stalls 1–4)</Text>
               </View>
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}>
-                <View style={{ width: 10, height: 10, borderRadius: 5, backgroundColor: CampusTheme.colors.primary }} />
-                <Text style={{ color: CampusTheme.colors.textMuted, fontSize: 11 }}>Individual Stalls (5–10)</Text>
+                <View style={{ width: 10, height: 10, borderRadius: 5, backgroundColor: themeColors.primary }} />
+                <Text style={{ color: themeColors.textMuted, fontSize: 11 }}>Individual Stalls (5–10)</Text>
               </View>
             </View>
 
@@ -1100,7 +1129,7 @@ export default function CollegeAdminScreen() {
                 const showPass = showPasswordMap[owner.uid];
                 const stallNum = owner.stallNumber;
                 const isFoodCourt = stallNum && stallNum >= 1 && stallNum <= 4;
-                const stallColor = isFoodCourt ? '#22C55E' : CampusTheme.colors.primary;
+                const stallColor = isFoodCourt ? '#22C55E' : themeColors.primary;
                 return (
                   <View key={owner.uid} style={[styles.canteenOwnerCard, { borderLeftWidth: 3, borderLeftColor: stallColor }]}>
                     <View style={styles.ownerHeaderRow}>
@@ -1169,7 +1198,7 @@ export default function CollegeAdminScreen() {
                       {owner.assignedFoodCourtId && (
                         <View style={styles.credRow}>
                           <Text style={styles.credLabel}>Court ID:</Text>
-                          <Text style={[styles.credValue, { color: CampusTheme.colors.textMuted, fontSize: 11 }]}>{owner.assignedFoodCourtId}</Text>
+                          <Text style={[styles.credValue, { color: themeColors.textMuted, fontSize: 11 }]}>{owner.assignedFoodCourtId}</Text>
                         </View>
                       )}
                     </View>
@@ -1180,7 +1209,7 @@ export default function CollegeAdminScreen() {
                         style={styles.editActionBtn}
                         onPress={() => handleOpenEditCanteenOwner(owner)}
                       >
-                        <Ionicons name="create-outline" size={14} color={CampusTheme.colors.primary} />
+                        <Ionicons name="create-outline" size={14} color={themeColors.primary} />
                         <Text style={styles.editActionBtnText}>Edit</Text>
                       </Pressable>
                       <Pressable
@@ -1202,7 +1231,7 @@ export default function CollegeAdminScreen() {
                         style={styles.deleteActionBtn}
                         onPress={() => handleDeleteCanteenOwner(owner.uid)}
                       >
-                        <Ionicons name="trash-outline" size={14} color={CampusTheme.colors.danger} />
+                        <Ionicons name="trash-outline" size={14} color={themeColors.danger} />
                         <Text style={styles.deleteActionBtnText}>Delete</Text>
                       </Pressable>
                     </View>
@@ -1212,7 +1241,7 @@ export default function CollegeAdminScreen() {
 
               {canteenOwners.length === 0 && (
                 <View style={styles.emptyBox}>
-                  <Ionicons name="fast-food-outline" size={32} color={CampusTheme.colors.textMuted} />
+                  <Ionicons name="fast-food-outline" size={32} color={themeColors.textMuted} />
                   <Text style={styles.emptyText}>No food court staff configured yet.</Text>
                 </View>
               )}
@@ -1233,7 +1262,7 @@ export default function CollegeAdminScreen() {
                 </Text>
               </View>
               <Pressable
-                style={[styles.addSpotBtn, { backgroundColor: '#9B5CFF' }]}
+                style={[styles.addSpotBtn, { backgroundColor: glass.purpleBright }]}
                 onPress={handleOpenAddStudent}
               >
                 <Ionicons name="school" size={16} color="#FFFFFF" />
@@ -1244,9 +1273,9 @@ export default function CollegeAdminScreen() {
             {/* Search Bar */}
             <View style={{ marginTop: 14, marginBottom: 12 }}>
               <TextInput
-                style={[styles.textInput, { borderRadius: 12, backgroundColor: '#0D0018', borderWidth: 1, borderColor: 'rgba(196,170,255,0.2)' }]}
+                style={[styles.textInput, { borderRadius: 12, backgroundColor: glass.bgInput, borderWidth: 1, borderColor: glass.borderPurple }]}
                 placeholder="Search students by name, PRN, or division..."
-                placeholderTextColor={CampusTheme.colors.textDim}
+                placeholderTextColor={themeColors.textDim}
                 value={studentSearchQuery}
                 onChangeText={setStudentSearchQuery}
               />
@@ -1271,14 +1300,14 @@ export default function CollegeAdminScreen() {
                   return (
                     <View key={std.uid} style={styles.canteenOwnerCard}>
                       <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: 12 }}>
-                        <View style={[styles.itemIconBox, { backgroundColor: 'rgba(167,139,250,0.15)' }]}>
-                          <Ionicons name="school" size={22} color="#A78BFA" />
+                        <View style={[styles.itemIconBox, { backgroundColor: glass.purpleDim }]}>
+                          <Ionicons name="school" size={22} color={glass.purpleBright} />
                         </View>
                         <View style={{ flex: 1 }}>
                           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
                             <Text style={styles.itemName}>{std.name}</Text>
-                            <View style={[styles.activeTag, { backgroundColor: 'rgba(167,139,250,0.2)' }]}>
-                              <Text style={[styles.activeTagText, { color: '#C4AAFF' }]}>PRN: {prn}</Text>
+                            <View style={[styles.activeTag, { backgroundColor: glass.purpleDim }]}>
+                              <Text style={[styles.activeTagText, { color: glass.purple }]}>PRN: {prn}</Text>
                             </View>
                           </View>
                           <Text style={styles.itemMeta}>
@@ -1333,15 +1362,15 @@ export default function CollegeAdminScreen() {
                             }
                           }}
                         >
-                          <Ionicons name="copy-outline" size={14} color="#A78BFA" />
-                          <Text style={[styles.editActionBtnText, { color: '#C4AAFF' }]}>Copy Credentials</Text>
+                          <Ionicons name="copy-outline" size={14} color={glass.purpleBright} />
+                          <Text style={[styles.editActionBtnText, { color: glass.purple }]}>Copy Credentials</Text>
                         </Pressable>
 
                         <Pressable
                           style={styles.deleteActionBtn}
                           onPress={() => handleDeleteStudent(std.uid)}
                         >
-                          <Ionicons name="trash-outline" size={14} color={CampusTheme.colors.danger} />
+                          <Ionicons name="trash-outline" size={14} color={themeColors.danger} />
                           <Text style={styles.deleteActionBtnText}>Delete ID</Text>
                         </Pressable>
                       </View>
@@ -1351,7 +1380,7 @@ export default function CollegeAdminScreen() {
 
               {students.length === 0 && (
                 <View style={styles.emptyBox}>
-                  <Ionicons name="school-outline" size={32} color={CampusTheme.colors.textMuted} />
+                  <Ionicons name="school-outline" size={32} color={themeColors.textMuted} />
                   <Text style={styles.emptyText}>No student accounts provisioned yet.</Text>
                 </View>
               )}
@@ -1375,7 +1404,7 @@ export default function CollegeAdminScreen() {
                 style={styles.addSpotBtn}
                 onPress={handleOpenAddFaculty}
               >
-                <Ionicons name="person-add" size={16} color={CampusTheme.colors.background} />
+                <Ionicons name="person-add" size={16} color={themeColors.background} />
                 <Text style={styles.addSpotBtnText}>+ Add Faculty</Text>
               </Pressable>
             </View>
@@ -1384,7 +1413,7 @@ export default function CollegeAdminScreen() {
               {faculty.map((fac) => (
                 <View key={fac.id} style={styles.facultyCard}>
                   <View style={styles.itemIconBox}>
-                    <Ionicons name="person" size={22} color={CampusTheme.colors.primary} />
+                    <Ionicons name="person" size={22} color={themeColors.primary} />
                   </View>
                   <View style={styles.itemMain}>
                     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
@@ -1402,11 +1431,11 @@ export default function CollegeAdminScreen() {
                     {/* Prominent Mobile Number & Email */}
                     <View style={styles.contactRow}>
                       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}>
-                        <Ionicons name="call" size={13} color={CampusTheme.colors.primary} />
+                        <Ionicons name="call" size={13} color={themeColors.primary} />
                         <Text style={styles.contactPhone}>{fac.phone || 'No mobile'}</Text>
                       </View>
                       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}>
-                        <Ionicons name="mail" size={13} color={CampusTheme.colors.textMuted} />
+                        <Ionicons name="mail" size={13} color={themeColors.textMuted} />
                         <Text style={styles.contactEmail}>{fac.email}</Text>
                       </View>
                     </View>
@@ -1422,14 +1451,14 @@ export default function CollegeAdminScreen() {
                       onPress={() => handleOpenEditFaculty(fac)}
                       hitSlop={6}
                     >
-                      <Ionicons name="create-outline" size={16} color={CampusTheme.colors.primary} />
+                      <Ionicons name="create-outline" size={16} color={themeColors.primary} />
                     </Pressable>
                     <Pressable
                       style={styles.iconActionBtn}
                       onPress={() => handleDeleteFaculty(fac.id)}
                       hitSlop={6}
                     >
-                      <Ionicons name="trash-outline" size={16} color={CampusTheme.colors.danger} />
+                      <Ionicons name="trash-outline" size={16} color={themeColors.danger} />
                     </Pressable>
                   </View>
                 </View>
@@ -1437,7 +1466,7 @@ export default function CollegeAdminScreen() {
 
               {faculty.length === 0 && (
                 <View style={styles.emptyBox}>
-                  <Ionicons name="people-outline" size={32} color={CampusTheme.colors.textMuted} />
+                  <Ionicons name="people-outline" size={32} color={themeColors.textMuted} />
                   <Text style={styles.emptyText}>No faculty members found.</Text>
                 </View>
               )}
@@ -1459,7 +1488,7 @@ export default function CollegeAdminScreen() {
                 style={styles.addSpotBtn}
                 onPress={handleOpenAddNotice}
               >
-                <Ionicons name="megaphone" size={16} color={CampusTheme.colors.background} />
+                <Ionicons name="megaphone" size={16} color={themeColors.background} />
                 <Text style={styles.addSpotBtnText}>+ Publish Notice</Text>
               </Pressable>
             </View>
@@ -1468,7 +1497,7 @@ export default function CollegeAdminScreen() {
               {notices.map((n) => (
                 <View key={n.id} style={styles.noticeCard}>
                   <View style={styles.itemIconBox}>
-                    <Ionicons name="megaphone" size={22} color={CampusTheme.colors.primary} />
+                    <Ionicons name="megaphone" size={22} color={themeColors.primary} />
                   </View>
                   <View style={styles.itemMain}>
                     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
@@ -1481,7 +1510,7 @@ export default function CollegeAdminScreen() {
                     <Text style={styles.itemDesc}>{n.summary}</Text>
                     {n.venue ? (
                       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4, marginTop: 4 }}>
-                        <Ionicons name="location-outline" size={13} color={CampusTheme.colors.primary} />
+                        <Ionicons name="location-outline" size={13} color={themeColors.primary} />
                         <Text style={styles.venueText}>{n.venue}</Text>
                       </View>
                     ) : null}
@@ -1493,14 +1522,14 @@ export default function CollegeAdminScreen() {
                       onPress={() => handleOpenEditNotice(n)}
                       hitSlop={6}
                     >
-                      <Ionicons name="create-outline" size={16} color={CampusTheme.colors.primary} />
+                      <Ionicons name="create-outline" size={16} color={themeColors.primary} />
                     </Pressable>
                     <Pressable
                       style={styles.iconActionBtn}
                       onPress={() => handleDeleteNotice(n.id)}
                       hitSlop={6}
                     >
-                      <Ionicons name="trash-outline" size={16} color={CampusTheme.colors.danger} />
+                      <Ionicons name="trash-outline" size={16} color={themeColors.danger} />
                     </Pressable>
                   </View>
                 </View>
@@ -1508,7 +1537,7 @@ export default function CollegeAdminScreen() {
 
               {notices.length === 0 && (
                 <View style={styles.emptyBox}>
-                  <Ionicons name="notifications-outline" size={32} color={CampusTheme.colors.textMuted} />
+                  <Ionicons name="notifications-outline" size={32} color={themeColors.textMuted} />
                   <Text style={styles.emptyText}>No published announcements.</Text>
                 </View>
               )}
@@ -1532,7 +1561,7 @@ export default function CollegeAdminScreen() {
                 style={styles.addSpotBtn}
                 onPress={() => setShowAdd360Modal(true)}
               >
-                <Ionicons name="cloud-upload" size={16} color={CampusTheme.colors.background} />
+                <Ionicons name="cloud-upload" size={16} color={themeColors.background} />
                 <Text style={styles.addSpotBtnText}>Upload 360° Link</Text>
               </Pressable>
             </View>
@@ -1542,7 +1571,7 @@ export default function CollegeAdminScreen() {
                 <View key={loc.id} style={styles.itemCard360}>
                   <View style={styles.itemTopRow360}>
                     <View style={styles.itemIconBox}>
-                      <Ionicons name="scan-circle" size={24} color={CampusTheme.colors.primary} />
+                      <Ionicons name="scan-circle" size={24} color={themeColors.primary} />
                     </View>
                     <View style={styles.itemMain}>
                       <Text style={styles.itemName}>{loc.name}</Text>
@@ -1551,7 +1580,7 @@ export default function CollegeAdminScreen() {
                       </Text>
                       <Text style={styles.itemDesc}>{loc.description}</Text>
                       <View style={styles.urlChip}>
-                        <Ionicons name="link" size={12} color={CampusTheme.colors.primary} />
+                        <Ionicons name="link" size={12} color={themeColors.primary} />
                         <Text style={styles.urlChipText} numberOfLines={1}>
                           {loc.embedUrl || loc.externalUrl}
                         </Text>
@@ -1564,7 +1593,7 @@ export default function CollegeAdminScreen() {
                       style={styles.previewInPageBtn}
                       onPress={() => setPreview360Location(loc)}
                     >
-                      <Ionicons name="eye" size={15} color="#0D1411" />
+                      <Ionicons name="eye" size={15} color="#FFFFFF" />
                       <Text style={styles.previewInPageBtnText}>Preview in Page</Text>
                     </Pressable>
 
@@ -1572,7 +1601,7 @@ export default function CollegeAdminScreen() {
                       style={styles.deleteSpotBtn}
                       onPress={() => handleDelete360Spot(loc.id)}
                     >
-                      <Ionicons name="trash-outline" size={16} color={CampusTheme.colors.danger} />
+                      <Ionicons name="trash-outline" size={16} color={themeColors.danger} />
                     </Pressable>
                   </View>
                 </View>
@@ -1597,7 +1626,7 @@ export default function CollegeAdminScreen() {
                 style={styles.addSpotBtn}
                 onPress={() => setShowAddStaffModal(true)}
               >
-                <Ionicons name="person-add" size={16} color={CampusTheme.colors.background} />
+                <Ionicons name="person-add" size={16} color={themeColors.background} />
                 <Text style={styles.addSpotBtnText}>+ Add Staff</Text>
               </Pressable>
             </View>
@@ -1609,7 +1638,7 @@ export default function CollegeAdminScreen() {
                   <View key={staff.uid} style={styles.staffCard}>
                     <View style={styles.staffHeaderRow}>
                       <View style={styles.staffAvatar}>
-                        <Ionicons name="person" size={20} color={CampusTheme.colors.primary} />
+                        <Ionicons name="person" size={20} color={themeColors.primary} />
                       </View>
                       <View style={{ flex: 1 }}>
                         <Text style={styles.staffName}>{staff.name}</Text>
@@ -1635,7 +1664,7 @@ export default function CollegeAdminScreen() {
                         <Ionicons
                           name="fast-food"
                           size={14}
-                          color={perms.includes('canteen_manager') ? '#0D1411' : CampusTheme.colors.textMuted}
+                          color={perms.includes('canteen_manager') ? '#FFFFFF' : themeColors.textMuted}
                         />
                         <Text
                           style={[
@@ -1657,7 +1686,7 @@ export default function CollegeAdminScreen() {
                         <Ionicons
                           name="scan"
                           size={14}
-                          color={perms.includes('tour_360_curator') ? '#0D1411' : CampusTheme.colors.textMuted}
+                          color={perms.includes('tour_360_curator') ? '#FFFFFF' : themeColors.textMuted}
                         />
                         <Text
                           style={[
@@ -1679,7 +1708,7 @@ export default function CollegeAdminScreen() {
                         <Ionicons
                           name="megaphone"
                           size={14}
-                          color={perms.includes('notices_publisher') ? '#0D1411' : CampusTheme.colors.textMuted}
+                          color={perms.includes('notices_publisher') ? '#FFFFFF' : themeColors.textMuted}
                         />
                         <Text
                           style={[
@@ -1701,7 +1730,7 @@ export default function CollegeAdminScreen() {
                         <Ionicons
                           name="business"
                           size={14}
-                          color={perms.includes('rooms_manager') ? '#0D1411' : CampusTheme.colors.textMuted}
+                          color={perms.includes('rooms_manager') ? '#FFFFFF' : themeColors.textMuted}
                         />
                         <Text
                           style={[
@@ -1741,7 +1770,7 @@ export default function CollegeAdminScreen() {
                   </View>
                 </View>
                 <Pressable onPress={() => setSelectedRoomDetails(null)}>
-                  <Ionicons name="close-circle" size={24} color={CampusTheme.colors.textMuted} />
+                  <Ionicons name="close-circle" size={24} color={themeColors.textMuted} />
                 </Pressable>
               </View>
 
@@ -1770,13 +1799,13 @@ export default function CollegeAdminScreen() {
                   </Text>
                   {selectedRoomDetails.teacherPhone ? (
                     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 4 }}>
-                      <Ionicons name="call" size={13} color={CampusTheme.colors.primary} />
+                      <Ionicons name="call" size={13} color={themeColors.primary} />
                       <Text style={styles.detailHighlightPhone}>{selectedRoomDetails.teacherPhone}</Text>
                     </View>
                   ) : null}
                   {selectedRoomDetails.teacherEmail ? (
                     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 4 }}>
-                      <Ionicons name="mail" size={13} color={CampusTheme.colors.textMuted} />
+                      <Ionicons name="mail" size={13} color={themeColors.textMuted} />
                       <Text style={styles.detailHighlightEmail}>{selectedRoomDetails.teacherEmail}</Text>
                     </View>
                   ) : null}
@@ -1804,7 +1833,7 @@ export default function CollegeAdminScreen() {
                     handleOpenEditRoom(r);
                   }}
                 >
-                  <Ionicons name="create-outline" size={16} color="#0D1411" />
+                  <Ionicons name="create-outline" size={16} color="#FFFFFF" />
                   <Text style={styles.modalEditBtnText}>Edit Room</Text>
                 </Pressable>
 
@@ -1816,7 +1845,7 @@ export default function CollegeAdminScreen() {
                     handleDeleteRoom(id);
                   }}
                 >
-                  <Ionicons name="trash-outline" size={16} color={CampusTheme.colors.danger} />
+                  <Ionicons name="trash-outline" size={16} color={themeColors.danger} />
                   <Text style={styles.modalDeleteBtnText}>Delete</Text>
                 </Pressable>
               </View>
@@ -1842,7 +1871,7 @@ export default function CollegeAdminScreen() {
                   {editingRoom ? 'Edit Room / Facility' : 'Add Campus Room / Lab'}
                 </Text>
                 <Pressable onPress={() => setShowRoomModal(false)}>
-                  <Ionicons name="close" size={24} color={CampusTheme.colors.textMuted} />
+                  <Ionicons name="close" size={24} color={themeColors.textMuted} />
                 </Pressable>
               </View>
 
@@ -1851,7 +1880,7 @@ export default function CollegeAdminScreen() {
                 <TextInput
                   style={styles.textInput}
                   placeholder="e.g. Robotics & AI Lab"
-                  placeholderTextColor={CampusTheme.colors.textDim}
+                  placeholderTextColor={themeColors.textDim}
                   value={roomName}
                   onChangeText={setRoomName}
                 />
@@ -1860,7 +1889,7 @@ export default function CollegeAdminScreen() {
                 <TextInput
                   style={styles.textInput}
                   placeholder="e.g. IT-305"
-                  placeholderTextColor={CampusTheme.colors.textDim}
+                  placeholderTextColor={themeColors.textDim}
                   value={roomNumber}
                   onChangeText={setRoomNumber}
                 />
@@ -1911,7 +1940,7 @@ export default function CollegeAdminScreen() {
                     <TextInput
                       style={styles.textInput}
                       placeholder="e.g. IT Building"
-                      placeholderTextColor={CampusTheme.colors.textDim}
+                      placeholderTextColor={themeColors.textDim}
                       value={roomBuilding}
                       onChangeText={setRoomBuilding}
                     />
@@ -1921,7 +1950,7 @@ export default function CollegeAdminScreen() {
                     <TextInput
                       style={styles.textInput}
                       placeholder="e.g. 3rd Floor"
-                      placeholderTextColor={CampusTheme.colors.textDim}
+                      placeholderTextColor={themeColors.textDim}
                       value={roomFloor}
                       onChangeText={setRoomFloor}
                     />
@@ -1932,7 +1961,7 @@ export default function CollegeAdminScreen() {
                 <TextInput
                   style={styles.textInput}
                   placeholder="e.g. Prof. Sneha Deshmukh"
-                  placeholderTextColor={CampusTheme.colors.textDim}
+                  placeholderTextColor={themeColors.textDim}
                   value={roomTeacher}
                   onChangeText={setRoomTeacher}
                 />
@@ -1943,7 +1972,7 @@ export default function CollegeAdminScreen() {
                     <TextInput
                       style={styles.textInput}
                       placeholder="+91 98230 11223"
-                      placeholderTextColor={CampusTheme.colors.textDim}
+                      placeholderTextColor={themeColors.textDim}
                       value={roomTeacherPhone}
                       onChangeText={setRoomTeacherPhone}
                     />
@@ -1953,7 +1982,7 @@ export default function CollegeAdminScreen() {
                     <TextInput
                       style={styles.textInput}
                       placeholder="teacher@jspm.edu"
-                      placeholderTextColor={CampusTheme.colors.textDim}
+                      placeholderTextColor={themeColors.textDim}
                       keyboardType="email-address"
                       autoCapitalize="none"
                       value={roomTeacherEmail}
@@ -1966,7 +1995,7 @@ export default function CollegeAdminScreen() {
                 <TextInput
                   style={styles.textInput}
                   placeholder="60"
-                  placeholderTextColor={CampusTheme.colors.textDim}
+                  placeholderTextColor={themeColors.textDim}
                   keyboardType="numeric"
                   value={roomCapacity}
                   onChangeText={setRoomCapacity}
@@ -1977,14 +2006,14 @@ export default function CollegeAdminScreen() {
                   style={[styles.textInput, { height: 60 }]}
                   multiline
                   placeholder="e.g. High-performance dual monitor workstations & projectors."
-                  placeholderTextColor={CampusTheme.colors.textDim}
+                  placeholderTextColor={themeColors.textDim}
                   value={roomDesc}
                   onChangeText={setRoomDesc}
                 />
               </ScrollView>
 
               <Pressable style={styles.saveSpotBtn} onPress={handleSaveRoom}>
-                <Ionicons name="checkmark-circle" size={18} color="#0D1411" />
+                <Ionicons name="checkmark-circle" size={18} color="#FFFFFF" />
                 <Text style={styles.saveSpotBtnText}>
                   {editingRoom ? 'Save Room Updates' : 'Create Room'}
                 </Text>
@@ -2009,7 +2038,7 @@ export default function CollegeAdminScreen() {
               <View style={styles.modalTop}>
                 <Text style={styles.modalHeading}>Manage Departments</Text>
                 <Pressable onPress={() => setShowDeptModal(false)}>
-                  <Ionicons name="close" size={24} color={CampusTheme.colors.textMuted} />
+                  <Ionicons name="close" size={24} color={themeColors.textMuted} />
                 </Pressable>
               </View>
 
@@ -2018,12 +2047,12 @@ export default function CollegeAdminScreen() {
                 <TextInput
                   style={[styles.textInput, { flex: 1 }]}
                   placeholder="New Department Name"
-                  placeholderTextColor={CampusTheme.colors.textDim}
+                  placeholderTextColor={themeColors.textDim}
                   value={newDeptName}
                   onChangeText={setNewDeptName}
                 />
                 <Pressable style={styles.addDeptBtn} onPress={handleAddDepartment}>
-                  <Ionicons name="add" size={18} color="#0D1411" />
+                  <Ionicons name="add" size={18} color="#FFFFFF" />
                   <Text style={styles.addDeptBtnText}>Add</Text>
                 </Pressable>
               </View>
@@ -2040,7 +2069,7 @@ export default function CollegeAdminScreen() {
                       style={styles.deleteDeptBtn}
                       onPress={() => handleDeleteDepartment(d.id, d.name)}
                     >
-                      <Ionicons name="trash-outline" size={15} color={CampusTheme.colors.danger} />
+                      <Ionicons name="trash-outline" size={15} color={themeColors.danger} />
                     </Pressable>
                   </View>
                 ))}
@@ -2067,7 +2096,7 @@ export default function CollegeAdminScreen() {
                   {editingOwner ? '✏️ Edit Food Court Staff' : '➕ Add Food Court Staff ID'}
                 </Text>
                 <Pressable onPress={() => setShowCanteenOwnerModal(false)}>
-                  <Ionicons name="close" size={24} color={CampusTheme.colors.textMuted} />
+                  <Ionicons name="close" size={24} color={themeColors.textMuted} />
                 </Pressable>
               </View>
 
@@ -2076,7 +2105,7 @@ export default function CollegeAdminScreen() {
                 <TextInput
                   style={styles.textInput}
                   placeholder="e.g. 1, 2, 3... (stalls 1-4 = Food Court, 5-10 = Individual)"
-                  placeholderTextColor={CampusTheme.colors.textDim}
+                  placeholderTextColor={themeColors.textDim}
                   keyboardType="numeric"
                   value={ownerStallNumber}
                   onChangeText={setOwnerStallNumber}
@@ -2086,7 +2115,7 @@ export default function CollegeAdminScreen() {
                 <TextInput
                   style={styles.textInput}
                   placeholder="e.g. Café Kiyansh, Shayani Juice Senter..."
-                  placeholderTextColor={CampusTheme.colors.textDim}
+                  placeholderTextColor={themeColors.textDim}
                   value={ownerStallName}
                   onChangeText={setOwnerStallName}
                 />
@@ -2095,7 +2124,7 @@ export default function CollegeAdminScreen() {
                 <TextInput
                   style={styles.textInput}
                   placeholder="e.g. Suresh Patil"
-                  placeholderTextColor={CampusTheme.colors.textDim}
+                  placeholderTextColor={themeColors.textDim}
                   value={ownerName}
                   onChangeText={setOwnerName}
                 />
@@ -2104,7 +2133,7 @@ export default function CollegeAdminScreen() {
                 <TextInput
                   style={styles.textInput}
                   placeholder="e.g. store1, store2, store3..."
-                  placeholderTextColor={CampusTheme.colors.textDim}
+                  placeholderTextColor={themeColors.textDim}
                   autoCapitalize="none"
                   value={ownerUsername}
                   onChangeText={setOwnerUsername}
@@ -2115,7 +2144,7 @@ export default function CollegeAdminScreen() {
                   <TextInput
                     style={styles.textInput}
                     placeholder="Enter secure password"
-                    placeholderTextColor={CampusTheme.colors.textDim}
+                    placeholderTextColor={themeColors.textDim}
                     secureTextEntry={!ownerShowPassword}
                     value={ownerPassword}
                     onChangeText={setOwnerPassword}
@@ -2128,7 +2157,7 @@ export default function CollegeAdminScreen() {
                     <Ionicons
                       name={ownerShowPassword ? 'eye-off' : 'eye'}
                       size={18}
-                      color={CampusTheme.colors.textMuted}
+                      color={themeColors.textMuted}
                     />
                   </Pressable>
                 </View>
@@ -2137,7 +2166,7 @@ export default function CollegeAdminScreen() {
                 <TextInput
                   style={styles.textInput}
                   placeholder="e.g. +91 98765 43210"
-                  placeholderTextColor={CampusTheme.colors.textDim}
+                  placeholderTextColor={themeColors.textDim}
                   keyboardType="phone-pad"
                   value={ownerPhone}
                   onChangeText={setOwnerPhone}
@@ -2155,7 +2184,7 @@ export default function CollegeAdminScreen() {
               </ScrollView>
 
               <Pressable style={styles.saveSpotBtn} onPress={handleSaveCanteenOwner}>
-                <Ionicons name="checkmark-circle" size={18} color="#0D1411" />
+                <Ionicons name="checkmark-circle" size={18} color="#FFFFFF" />
                 <Text style={styles.saveSpotBtnText}>
                   {editingOwner ? 'Save Changes' : 'Create Staff ID'}
                 </Text>
@@ -2182,7 +2211,7 @@ export default function CollegeAdminScreen() {
                   {editingFaculty ? 'Edit Faculty Member' : 'Add Faculty Member'}
                 </Text>
                 <Pressable onPress={() => setShowFacultyModal(false)}>
-                  <Ionicons name="close" size={24} color={CampusTheme.colors.textMuted} />
+                  <Ionicons name="close" size={24} color={themeColors.textMuted} />
                 </Pressable>
               </View>
 
@@ -2191,7 +2220,7 @@ export default function CollegeAdminScreen() {
                 <TextInput
                   style={styles.textInput}
                   placeholder="e.g. Prof. Sneha Deshmukh"
-                  placeholderTextColor={CampusTheme.colors.textDim}
+                  placeholderTextColor={themeColors.textDim}
                   value={facName}
                   onChangeText={setFacName}
                 />
@@ -2200,7 +2229,7 @@ export default function CollegeAdminScreen() {
                 <TextInput
                   style={styles.textInput}
                   placeholder="e.g. +91 98230 11223"
-                  placeholderTextColor={CampusTheme.colors.textDim}
+                  placeholderTextColor={themeColors.textDim}
                   keyboardType="phone-pad"
                   value={facPhone}
                   onChangeText={setFacPhone}
@@ -2210,7 +2239,7 @@ export default function CollegeAdminScreen() {
                 <TextInput
                   style={styles.textInput}
                   placeholder="e.g. sneha.deshmukh@jspm.edu"
-                  placeholderTextColor={CampusTheme.colors.textDim}
+                  placeholderTextColor={themeColors.textDim}
                   autoCapitalize="none"
                   keyboardType="email-address"
                   value={facEmail}
@@ -2246,7 +2275,7 @@ export default function CollegeAdminScreen() {
                     <TextInput
                       style={styles.textInput}
                       placeholder="e.g. Assistant Professor"
-                      placeholderTextColor={CampusTheme.colors.textDim}
+                      placeholderTextColor={themeColors.textDim}
                       value={facDesignation}
                       onChangeText={setFacDesignation}
                     />
@@ -2256,7 +2285,7 @@ export default function CollegeAdminScreen() {
                     <TextInput
                       style={styles.textInput}
                       placeholder="e.g. IT-208"
-                      placeholderTextColor={CampusTheme.colors.textDim}
+                      placeholderTextColor={themeColors.textDim}
                       value={facOfficeRoom}
                       onChangeText={setFacOfficeRoom}
                     />
@@ -2267,7 +2296,7 @@ export default function CollegeAdminScreen() {
                 <TextInput
                   style={styles.textInput}
                   placeholder="DBMS, Advanced Database, System Design"
-                  placeholderTextColor={CampusTheme.colors.textDim}
+                  placeholderTextColor={themeColors.textDim}
                   value={facSubjects}
                   onChangeText={setFacSubjects}
                 />
@@ -2279,7 +2308,7 @@ export default function CollegeAdminScreen() {
                   <Ionicons
                     name={facIsClassTeacher ? 'checkbox' : 'square-outline'}
                     size={20}
-                    color={CampusTheme.colors.primary}
+                    color={themeColors.primary}
                   />
                   <Text style={styles.checkboxLabel}>Designate as Class Teacher</Text>
                 </Pressable>
@@ -2290,7 +2319,7 @@ export default function CollegeAdminScreen() {
                     <TextInput
                       style={styles.textInput}
                       placeholder="e.g. Div A"
-                      placeholderTextColor={CampusTheme.colors.textDim}
+                      placeholderTextColor={themeColors.textDim}
                       value={facDivision}
                       onChangeText={setFacDivision}
                     />
@@ -2299,7 +2328,7 @@ export default function CollegeAdminScreen() {
               </ScrollView>
 
               <Pressable style={styles.saveSpotBtn} onPress={handleSaveFaculty}>
-                <Ionicons name="checkmark-circle" size={18} color="#0D1411" />
+                <Ionicons name="checkmark-circle" size={18} color="#FFFFFF" />
                 <Text style={styles.saveSpotBtnText}>
                   {editingFaculty ? 'Save Faculty Updates' : 'Add Faculty Member'}
                 </Text>
@@ -2326,7 +2355,7 @@ export default function CollegeAdminScreen() {
                   {editingNotice ? 'Edit Notice Announcement' : 'Publish Institutional Notice'}
                 </Text>
                 <Pressable onPress={() => setShowNoticeModal(false)}>
-                  <Ionicons name="close" size={24} color={CampusTheme.colors.textMuted} />
+                  <Ionicons name="close" size={24} color={themeColors.textMuted} />
                 </Pressable>
               </View>
 
@@ -2335,7 +2364,7 @@ export default function CollegeAdminScreen() {
                 <TextInput
                   style={styles.textInput}
                   placeholder="e.g. Mid-sem project expo registrations are live"
-                  placeholderTextColor={CampusTheme.colors.textDim}
+                  placeholderTextColor={themeColors.textDim}
                   value={noticeTitle}
                   onChangeText={setNoticeTitle}
                 />
@@ -2359,7 +2388,7 @@ export default function CollegeAdminScreen() {
                 <TextInput
                   style={styles.textInput}
                   placeholder="Brief synopsis shown on student home feed"
-                  placeholderTextColor={CampusTheme.colors.textDim}
+                  placeholderTextColor={themeColors.textDim}
                   value={noticeSummary}
                   onChangeText={setNoticeSummary}
                 />
@@ -2369,7 +2398,7 @@ export default function CollegeAdminScreen() {
                   style={[styles.textInput, { height: 70 }]}
                   multiline
                   placeholder="Detailed announcement details, instructions, and dates..."
-                  placeholderTextColor={CampusTheme.colors.textDim}
+                  placeholderTextColor={themeColors.textDim}
                   value={noticeContent}
                   onChangeText={setNoticeContent}
                 />
@@ -2378,14 +2407,14 @@ export default function CollegeAdminScreen() {
                 <TextInput
                   style={styles.textInput}
                   placeholder="e.g. Main Auditorium & IT Labs"
-                  placeholderTextColor={CampusTheme.colors.textDim}
+                  placeholderTextColor={themeColors.textDim}
                   value={noticeVenue}
                   onChangeText={setNoticeVenue}
                 />
               </ScrollView>
 
               <Pressable style={styles.saveSpotBtn} onPress={handleSaveNotice}>
-                <Ionicons name="megaphone" size={18} color="#0D1411" />
+                <Ionicons name="megaphone" size={18} color="#FFFFFF" />
                 <Text style={styles.saveSpotBtnText}>
                   {editingNotice ? 'Save Notice Updates' : 'Publish Announcement'}
                 </Text>
@@ -2410,7 +2439,7 @@ export default function CollegeAdminScreen() {
               <View style={styles.modalTop}>
                 <Text style={styles.modalHeading}>Upload 360° Virtual Tour</Text>
                 <Pressable onPress={() => setShowAdd360Modal(false)}>
-                  <Ionicons name="close" size={24} color={CampusTheme.colors.textMuted} />
+                  <Ionicons name="close" size={24} color={themeColors.textMuted} />
                 </Pressable>
               </View>
 
@@ -2418,7 +2447,7 @@ export default function CollegeAdminScreen() {
               <TextInput
                 style={styles.textInput}
                 placeholder="e.g. Mechanical Workshop or Main Lawn"
-                placeholderTextColor={CampusTheme.colors.textDim}
+                placeholderTextColor={themeColors.textDim}
                 value={newSpotName}
                 onChangeText={setNewSpotName}
               />
@@ -2427,7 +2456,7 @@ export default function CollegeAdminScreen() {
               <TextInput
                 style={styles.textInput}
                 placeholder="e.g. Labs, Library, Auditorium, Campus Quad"
-                placeholderTextColor={CampusTheme.colors.textDim}
+                placeholderTextColor={themeColors.textDim}
                 value={newSpotCategory}
                 onChangeText={setNewSpotCategory}
               />
@@ -2436,7 +2465,7 @@ export default function CollegeAdminScreen() {
               <TextInput
                 style={styles.textInput}
                 placeholder="e.g. 2nd Floor or West Wing"
-                placeholderTextColor={CampusTheme.colors.textDim}
+                placeholderTextColor={themeColors.textDim}
                 value={newSpotFloor}
                 onChangeText={setNewSpotFloor}
               />
@@ -2445,7 +2474,7 @@ export default function CollegeAdminScreen() {
               <TextInput
                 style={styles.textInput}
                 placeholder="https://tours.clearpano.com/..."
-                placeholderTextColor={CampusTheme.colors.textDim}
+                placeholderTextColor={themeColors.textDim}
                 autoCapitalize="none"
                 value={newSpotUrl}
                 onChangeText={setNewSpotUrl}
@@ -2456,13 +2485,13 @@ export default function CollegeAdminScreen() {
                 style={[styles.textInput, { height: 60 }]}
                 multiline
                 placeholder="Brief summary for students exploring the 360 viewer"
-                placeholderTextColor={CampusTheme.colors.textDim}
+                placeholderTextColor={themeColors.textDim}
                 value={newSpotDesc}
                 onChangeText={setNewSpotDesc}
               />
 
               <Pressable style={styles.saveSpotBtn} onPress={handleAdd360Spot}>
-                <Ionicons name="checkmark-circle" size={18} color="#0D1411" />
+                <Ionicons name="checkmark-circle" size={18} color="#FFFFFF" />
                 <Text style={styles.saveSpotBtnText}>Save 360° Space</Text>
               </Pressable>
             </View>
@@ -2485,7 +2514,7 @@ export default function CollegeAdminScreen() {
               <View style={styles.modalTop}>
                 <Text style={styles.modalHeading}>Create Staff Account</Text>
                 <Pressable onPress={() => setShowAddStaffModal(false)}>
-                  <Ionicons name="close" size={24} color={CampusTheme.colors.textMuted} />
+                  <Ionicons name="close" size={24} color={themeColors.textMuted} />
                 </Pressable>
               </View>
 
@@ -2493,7 +2522,7 @@ export default function CollegeAdminScreen() {
               <TextInput
                 style={styles.textInput}
                 placeholder="e.g. Ramesh Kulkarni"
-                placeholderTextColor={CampusTheme.colors.textDim}
+                placeholderTextColor={themeColors.textDim}
                 value={newStaffName}
                 onChangeText={setNewStaffName}
               />
@@ -2502,7 +2531,7 @@ export default function CollegeAdminScreen() {
               <TextInput
                 style={styles.textInput}
                 placeholder="e.g. ramesh@jspm.edu"
-                placeholderTextColor={CampusTheme.colors.textDim}
+                placeholderTextColor={themeColors.textDim}
                 autoCapitalize="none"
                 keyboardType="email-address"
                 value={newStaffEmail}
@@ -2549,13 +2578,13 @@ export default function CollegeAdminScreen() {
               <TextInput
                 style={styles.textInput}
                 placeholder="e.g. Lab Technician or Assistant Professor"
-                placeholderTextColor={CampusTheme.colors.textDim}
+                placeholderTextColor={themeColors.textDim}
                 value={newStaffDesignation}
                 onChangeText={setNewStaffDesignation}
               />
 
               <Pressable style={styles.saveSpotBtn} onPress={handleAddStaff}>
-                <Ionicons name="checkmark-circle" size={18} color="#0D1411" />
+                <Ionicons name="checkmark-circle" size={18} color="#FFFFFF" />
                 <Text style={styles.saveSpotBtnText}>Create Staff Account</Text>
               </Pressable>
             </View>
@@ -2577,7 +2606,7 @@ export default function CollegeAdminScreen() {
             <View style={[styles.modalCard, { maxWidth: 520 }]}>
               <View style={styles.modalTop}>
                 <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-                  <View style={[styles.badge, { backgroundColor: '#9B5CFF' }]}>
+                  <View style={[styles.badge, { backgroundColor: glass.purpleBright }]}>
                     <Ionicons name="school" size={18} color="#fff" />
                   </View>
                   <View>
@@ -2588,7 +2617,7 @@ export default function CollegeAdminScreen() {
                   </View>
                 </View>
                 <Pressable onPress={() => setShowStudentModal(false)}>
-                  <Ionicons name="close" size={24} color={CampusTheme.colors.textMuted} />
+                  <Ionicons name="close" size={24} color={themeColors.textMuted} />
                 </Pressable>
               </View>
 
@@ -2597,7 +2626,7 @@ export default function CollegeAdminScreen() {
                 <TextInput
                   style={styles.textInput}
                   placeholder="e.g. Rohan Sharma"
-                  placeholderTextColor={CampusTheme.colors.textDim}
+                  placeholderTextColor={themeColors.textDim}
                   value={studentName}
                   onChangeText={setStudentName}
                 />
@@ -2608,7 +2637,7 @@ export default function CollegeAdminScreen() {
                     <TextInput
                       style={styles.textInput}
                       placeholder="e.g. RBT26IT45"
-                      placeholderTextColor={CampusTheme.colors.textDim}
+                      placeholderTextColor={themeColors.textDim}
                       autoCapitalize="characters"
                       value={studentId}
                       onChangeText={setStudentId}
@@ -2619,7 +2648,7 @@ export default function CollegeAdminScreen() {
                     <TextInput
                       style={styles.textInput}
                       placeholder="e.g. A1 / 45"
-                      placeholderTextColor={CampusTheme.colors.textDim}
+                      placeholderTextColor={themeColors.textDim}
                       value={studentRoll}
                       onChangeText={setStudentRoll}
                     />
@@ -2713,7 +2742,7 @@ export default function CollegeAdminScreen() {
                 <TextInput
                   style={styles.textInput}
                   placeholder={`${studentId ? studentId.toLowerCase() : 'prn'}@jspm.edu`}
-                  placeholderTextColor={CampusTheme.colors.textDim}
+                  placeholderTextColor={themeColors.textDim}
                   autoCapitalize="none"
                   keyboardType="email-address"
                   value={studentEmail}
@@ -2724,14 +2753,14 @@ export default function CollegeAdminScreen() {
                 <TextInput
                   style={styles.textInput}
                   placeholder="Enter initial password"
-                  placeholderTextColor={CampusTheme.colors.textDim}
+                  placeholderTextColor={themeColors.textDim}
                   value={studentPass}
                   onChangeText={setStudentPass}
                 />
               </ScrollView>
 
               <Pressable
-                style={[styles.saveSpotBtn, { backgroundColor: '#9B5CFF', marginTop: 16 }]}
+                style={[styles.saveSpotBtn, { backgroundColor: glass.purpleBright, marginTop: 16 }]}
                 onPress={handleSaveStudent}
               >
                 <Ionicons name="shield-checkmark" size={18} color="#FFFFFF" />
@@ -2762,7 +2791,7 @@ export default function CollegeAdminScreen() {
                   <Text style={styles.modalHeading}>Student Account Created!</Text>
                 </View>
                 <Pressable onPress={() => setShowCreatedModal(false)}>
-                  <Ionicons name="close" size={24} color={CampusTheme.colors.textMuted} />
+                  <Ionicons name="close" size={24} color={themeColors.textMuted} />
                 </Pressable>
               </View>
 
@@ -2772,11 +2801,11 @@ export default function CollegeAdminScreen() {
 
               <View
                 style={{
-                  backgroundColor: '#0D0018',
+                  backgroundColor: glass.bgInput,
                   borderRadius: 14,
                   padding: 16,
                   borderWidth: 1,
-                  borderColor: 'rgba(196,170,255,0.2)',
+                  borderColor: glass.borderPurple,
                   gap: 10,
                 }}
               >
@@ -2786,7 +2815,7 @@ export default function CollegeAdminScreen() {
                 </View>
                 <View style={styles.credRow}>
                   <Text style={styles.credLabel}>Student ID / PRN:</Text>
-                  <Text style={[styles.credValue, { color: '#C4AAFF', fontWeight: '800' }]}>
+                  <Text style={[styles.credValue, { color: glass.purple, fontWeight: '800' }]}>
                     {createdCredentials.studentId}
                   </Text>
                 </View>
@@ -2796,7 +2825,7 @@ export default function CollegeAdminScreen() {
                 </View>
                 <View style={styles.credRow}>
                   <Text style={styles.credLabel}>Assigned Password:</Text>
-                  <Text style={[styles.credValue, { color: '#34D399', fontWeight: '800' }]}>
+                  <Text style={[styles.credValue, { color: glass.success, fontWeight: '800' }]}>
                     {createdCredentials.password}
                   </Text>
                 </View>
@@ -2810,7 +2839,7 @@ export default function CollegeAdminScreen() {
 
               <View style={{ flexDirection: 'row', gap: 10, marginTop: 18 }}>
                 <Pressable
-                  style={[styles.saveSpotBtn, { flex: 1, backgroundColor: '#9B5CFF' }]}
+                  style={[styles.saveSpotBtn, { flex: 1, backgroundColor: glass.purpleBright }]}
                   onPress={() => {
                     const text = `Campus Connect Credentials:\nName: ${createdCredentials.name}\nStudent ID: ${createdCredentials.studentId}\nEmail: ${createdCredentials.email}\nPassword: ${createdCredentials.password}\nDepartment: ${createdCredentials.department} (${createdCredentials.division})`;
                     if (Platform.OS === 'web' && typeof navigator !== 'undefined' && navigator.clipboard) {
@@ -2826,10 +2855,10 @@ export default function CollegeAdminScreen() {
                 </Pressable>
 
                 <Pressable
-                  style={[styles.saveSpotBtn, { flex: 1, backgroundColor: 'rgba(255,255,255,0.08)' }]}
+                  style={[styles.saveSpotBtn, { flex: 1, backgroundColor: glass.bgLayer, borderWidth: 1, borderColor: glass.border }]}
                   onPress={() => setShowCreatedModal(false)}
                 >
-                  <Text style={[styles.saveSpotBtnText, { color: '#FFFFFF' }]}>Done</Text>
+                  <Text style={[styles.saveSpotBtnText, { color: glass.text }]}>Done</Text>
                 </Pressable>
               </View>
             </View>
@@ -2848,10 +2877,10 @@ export default function CollegeAdminScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const createStyles = (glass: GlassTheme, isDark: boolean) => StyleSheet.create({
   safeContainer: {
     flex: 1,
-    backgroundColor: '#0A0010',
+    backgroundColor: glass.bg,
   },
   header: {
     flexDirection: 'row',
@@ -2860,9 +2889,9 @@ const styles = StyleSheet.create({
     paddingHorizontal: 20,
     paddingTop: 50,
     paddingBottom: 16,
-    backgroundColor: '#0D0018',
+    backgroundColor: isDark ? '#0D0018' : glass.bgCard,
     borderBottomWidth: 1,
-    borderBottomColor: 'rgba(196,170,255,0.12)',
+    borderBottomColor: glass.borderPurple,
   },
   headerLeft: {
     flexDirection: 'row',
@@ -2873,25 +2902,41 @@ const styles = StyleSheet.create({
     width: 36,
     height: 36,
     borderRadius: 10,
-    backgroundColor: '#9B5CFF',
+    backgroundColor: glass.purpleBright,
     alignItems: 'center',
     justifyContent: 'center',
   },
   headerTitle: {
     fontSize: 14,
     fontWeight: '800',
-    color: '#FFFFFF',
+    color: glass.text,
     letterSpacing: 0.5,
   },
   headerSub: {
     fontSize: 11,
-    color: 'rgba(255,255,255,0.45)',
+    color: glass.textMuted,
     marginTop: 1,
   },
   headerRight: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 10,
+    gap: 8,
+  },
+  themeToggleBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    borderRadius: 8,
+    backgroundColor: glass.bgLayer,
+    borderWidth: 1,
+    borderColor: glass.borderPurple,
+  },
+  themeToggleText: {
+    color: glass.text,
+    fontSize: 11,
+    fontWeight: '700',
   },
   portalBtn: {
     flexDirection: 'row',
@@ -2900,12 +2945,12 @@ const styles = StyleSheet.create({
     paddingHorizontal: 10,
     paddingVertical: 6,
     borderRadius: 8,
-    backgroundColor: 'rgba(196,170,255,0.08)',
+    backgroundColor: glass.purpleDim,
     borderWidth: 1,
-    borderColor: 'rgba(196,170,255,0.2)',
+    borderColor: glass.borderPurple,
   },
   portalBtnText: {
-    color: '#C4AAFF',
+    color: glass.purple,
     fontSize: 11,
     fontWeight: '700',
   },
@@ -2913,9 +2958,9 @@ const styles = StyleSheet.create({
     padding: 6,
   },
   tabsBar: {
-    backgroundColor: '#0D0018',
+    backgroundColor: isDark ? '#0D0018' : glass.bgCard,
     borderBottomWidth: 1,
-    borderBottomColor: 'rgba(255, 255, 255, 0.05)',
+    borderBottomColor: glass.borderSubtle,
   },
   tabsScroll: {
     paddingHorizontal: 16,
@@ -2929,15 +2974,15 @@ const styles = StyleSheet.create({
     paddingHorizontal: 14,
     paddingVertical: 8,
     borderRadius: 10,
-    backgroundColor: 'rgba(196,170,255,0.08)',
+    backgroundColor: glass.purpleDim,
   },
   activeTabItem: {
-    backgroundColor: '#9B5CFF',
+    backgroundColor: glass.purpleBright,
   },
   tabLabel: {
     fontSize: 12,
     fontWeight: '700',
-    color: 'rgba(255,255,255,0.45)',
+    color: glass.textMuted,
   },
   activeTabLabel: {
     color: '#FFFFFF',
@@ -2957,11 +3002,11 @@ const styles = StyleSheet.create({
   sectionTitle: {
     fontSize: 20,
     fontWeight: '800',
-    color: '#FFFFFF',
+    color: glass.text,
   },
   sectionSub: {
     fontSize: 13,
-    color: 'rgba(255,255,255,0.45)',
+    color: glass.textMuted,
     marginTop: 2,
     marginBottom: 16,
   },
@@ -2973,11 +3018,11 @@ const styles = StyleSheet.create({
   metricCardInteractive: {
     flex: 1,
     minWidth: '45%',
-    backgroundColor: 'rgba(255,255,255,0.06)',
+    backgroundColor: glass.bgCard,
     borderRadius: 18,
     padding: 16,
     borderWidth: 1,
-    borderColor: 'rgba(196,170,255,0.15)',
+    borderColor: glass.borderPurple,
   },
   metricHeaderRow: {
     flexDirection: 'row',
@@ -2987,18 +3032,18 @@ const styles = StyleSheet.create({
   metricNumber: {
     fontSize: 30,
     fontWeight: '900',
-    color: '#FFFFFF',
+    color: glass.text,
     marginTop: 10,
   },
   metricLabel: {
     fontSize: 13,
-    color: 'rgba(255,255,255,0.45)',
+    color: glass.textMuted,
     fontWeight: '700',
     marginTop: 2,
   },
   metricHint: {
     fontSize: 10,
-    color: '#C4AAFF',
+    color: glass.purple,
     fontWeight: '700',
     marginTop: 6,
   },
@@ -3011,17 +3056,17 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 8,
-    backgroundColor: 'rgba(255,255,255,0.06)',
+    backgroundColor: glass.bgCard,
     paddingVertical: 14,
     paddingHorizontal: 16,
     borderRadius: 14,
     borderWidth: 1,
-    borderColor: 'rgba(196,170,255,0.15)',
+    borderColor: glass.borderPurple,
   },
   actionCardText: {
     fontSize: 13,
     fontWeight: '700',
-    color: '#FFFFFF',
+    color: glass.text,
   },
   rowBetween: {
     flexDirection: 'row',
@@ -3033,7 +3078,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
-    backgroundColor: '#9B5CFF',
+    backgroundColor: glass.purpleBright,
     paddingHorizontal: 12,
     paddingVertical: 8,
     borderRadius: 10,
@@ -3041,23 +3086,23 @@ const styles = StyleSheet.create({
   addSpotBtnText: {
     fontSize: 12,
     fontWeight: '800',
-    color: CampusTheme.colors.background,
+    color: '#FFFFFF',
   },
   secondaryBtn: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 5,
-    backgroundColor: 'rgba(196,170,255,0.08)',
+    backgroundColor: glass.purpleDim,
     paddingHorizontal: 12,
     paddingVertical: 8,
     borderRadius: 10,
     borderWidth: 1,
-    borderColor: 'rgba(196,170,255,0.25)',
+    borderColor: glass.borderPurple,
   },
   secondaryBtnText: {
     fontSize: 12,
     fontWeight: '700',
-    color: '#C4AAFF',
+    color: glass.purple,
   },
   deptFilterRow: {
     paddingVertical: 8,
@@ -3068,18 +3113,18 @@ const styles = StyleSheet.create({
     paddingHorizontal: 12,
     paddingVertical: 6,
     borderRadius: 8,
-    backgroundColor: 'rgba(196,170,255,0.08)',
+    backgroundColor: glass.purpleDim,
     borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.08)',
+    borderColor: glass.border,
   },
   filterPillActive: {
-    backgroundColor: '#9B5CFF',
-    borderColor: '#C4AAFF',
+    backgroundColor: glass.purpleBright,
+    borderColor: glass.purple,
   },
   filterPillText: {
     fontSize: 11,
     fontWeight: '700',
-    color: 'rgba(255,255,255,0.45)',
+    color: glass.textMuted,
   },
   filterPillTextActive: {
     color: '#FFFFFF',
@@ -3092,17 +3137,17 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'flex-start',
     gap: 12,
-    backgroundColor: 'rgba(255,255,255,0.06)',
+    backgroundColor: glass.bgCard,
     padding: 16,
     borderRadius: 16,
     borderWidth: 1,
-    borderColor: 'rgba(196,170,255,0.12)',
+    borderColor: glass.borderPurple,
   },
   itemIconBox: {
     width: 44,
     height: 44,
     borderRadius: 14,
-    backgroundColor: '#1B3328',
+    backgroundColor: glass.purpleDim,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -3112,11 +3157,11 @@ const styles = StyleSheet.create({
   itemName: {
     fontSize: 15,
     fontWeight: '800',
-    color: '#FFFFFF',
+    color: glass.text,
   },
   itemMeta: {
     fontSize: 12,
-    color: '#C4AAFF',
+    color: glass.purple,
     marginTop: 2,
     fontWeight: '600',
   },
@@ -3129,15 +3174,15 @@ const styles = StyleSheet.create({
   teacherInChargeText: {
     fontSize: 12,
     fontWeight: '700',
-    color: '#C4AAFF',
+    color: glass.purple,
   },
   itemDesc: {
     fontSize: 12,
-    color: 'rgba(255,255,255,0.45)',
+    color: glass.textMuted,
     marginTop: 4,
   },
   roomBadge: {
-    backgroundColor: '#1C3528',
+    backgroundColor: glass.purpleDim,
     borderRadius: 6,
     paddingHorizontal: 8,
     paddingVertical: 3,
@@ -3145,7 +3190,7 @@ const styles = StyleSheet.create({
   roomBadgeText: {
     fontSize: 10,
     fontWeight: '700',
-    color: '#C4AAFF',
+    color: glass.purple,
   },
   cardActionsCol: {
     gap: 8,
@@ -3154,14 +3199,14 @@ const styles = StyleSheet.create({
   iconActionBtn: {
     padding: 6,
     borderRadius: 6,
-    backgroundColor: '#1B2E24',
+    backgroundColor: glass.bgLayer,
   },
   canteenOwnerCard: {
-    backgroundColor: 'rgba(255,255,255,0.06)',
+    backgroundColor: glass.bgCard,
     borderRadius: 18,
     padding: 16,
     borderWidth: 1,
-    borderColor: 'rgba(196,170,255,0.15)',
+    borderColor: glass.borderPurple,
   },
   ownerHeaderRow: {
     flexDirection: 'row',
@@ -3179,15 +3224,15 @@ const styles = StyleSheet.create({
   ownerName: {
     fontSize: 16,
     fontWeight: '800',
-    color: '#FFFFFF',
+    color: glass.text,
   },
   ownerSub: {
     fontSize: 12,
-    color: 'rgba(255,255,255,0.45)',
+    color: glass.textMuted,
     marginTop: 1,
   },
   activeTag: {
-    backgroundColor: 'rgba(196,170,255,0.12)',
+    backgroundColor: glass.purpleDim,
     borderRadius: 6,
     paddingHorizontal: 8,
     paddingVertical: 3,
@@ -3195,16 +3240,16 @@ const styles = StyleSheet.create({
   activeTagText: {
     fontSize: 10,
     fontWeight: '800',
-    color: '#C4AAFF',
+    color: glass.purple,
   },
   credentialsGrid: {
-    backgroundColor: '#0D0018',
+    backgroundColor: glass.bgInput,
     borderRadius: 12,
     padding: 12,
     marginVertical: 12,
     gap: 8,
     borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.05)',
+    borderColor: glass.borderSubtle,
   },
   credRow: {
     flexDirection: 'row',
@@ -3213,12 +3258,12 @@ const styles = StyleSheet.create({
   },
   credLabel: {
     fontSize: 12,
-    color: 'rgba(255,255,255,0.45)',
+    color: glass.textMuted,
     fontWeight: '600',
   },
   credValue: {
     fontSize: 13,
-    color: '#FFFFFF',
+    color: glass.text,
     fontWeight: '700',
   },
   ownerActionRow: {
@@ -3231,43 +3276,43 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     gap: 6,
-    backgroundColor: '#1B2E24',
+    backgroundColor: glass.purpleDim,
     paddingVertical: 8,
     borderRadius: 8,
     borderWidth: 1,
-    borderColor: 'rgba(196,170,255,0.2)',
+    borderColor: glass.borderPurple,
   },
   editActionBtnText: {
     fontSize: 12,
     fontWeight: '700',
-    color: '#C4AAFF',
+    color: glass.purple,
   },
   deleteActionBtn: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
     gap: 6,
-    backgroundColor: 'rgba(239, 68, 68, 0.1)',
+    backgroundColor: glass.dangerDim,
     paddingHorizontal: 14,
     paddingVertical: 8,
     borderRadius: 8,
     borderWidth: 1,
-    borderColor: 'rgba(239, 68, 68, 0.25)',
+    borderColor: glass.dangerBorder,
   },
   deleteActionBtnText: {
     fontSize: 12,
     fontWeight: '700',
-    color: CampusTheme.colors.danger,
+    color: glass.danger,
   },
   facultyCard: {
     flexDirection: 'row',
     alignItems: 'flex-start',
     gap: 12,
-    backgroundColor: 'rgba(255,255,255,0.06)',
+    backgroundColor: glass.bgCard,
     padding: 16,
     borderRadius: 16,
     borderWidth: 1,
-    borderColor: 'rgba(196,170,255,0.12)',
+    borderColor: glass.borderPurple,
   },
   contactRow: {
     flexDirection: 'row',
@@ -3278,38 +3323,38 @@ const styles = StyleSheet.create({
   contactPhone: {
     fontSize: 12,
     fontWeight: '700',
-    color: '#C4AAFF',
+    color: glass.purple,
   },
   contactEmail: {
     fontSize: 12,
     fontWeight: '600',
-    color: 'rgba(255,255,255,0.45)',
+    color: glass.textMuted,
   },
   classTeacherBadge: {
-    backgroundColor: '#1E3528',
+    backgroundColor: glass.purpleDim,
     borderRadius: 6,
     paddingHorizontal: 8,
     paddingVertical: 2,
     borderWidth: 1,
-    borderColor: '#C4AAFF',
+    borderColor: glass.borderPurple,
   },
   classTeacherBadgeText: {
     fontSize: 9,
     fontWeight: '800',
-    color: '#C4AAFF',
+    color: glass.purple,
   },
   noticeCard: {
     flexDirection: 'row',
     alignItems: 'flex-start',
     gap: 12,
-    backgroundColor: 'rgba(255,255,255,0.06)',
+    backgroundColor: glass.bgCard,
     padding: 16,
     borderRadius: 16,
     borderWidth: 1,
-    borderColor: 'rgba(196,170,255,0.12)',
+    borderColor: glass.borderPurple,
   },
   categoryBadge: {
-    backgroundColor: '#1C3528',
+    backgroundColor: glass.warningDim,
     borderRadius: 6,
     paddingHorizontal: 8,
     paddingVertical: 2,
@@ -3317,12 +3362,12 @@ const styles = StyleSheet.create({
   categoryBadgeText: {
     fontSize: 10,
     fontWeight: '800',
-    color: CampusTheme.colors.warning,
+    color: glass.warning,
   },
   venueText: {
     fontSize: 11,
     fontWeight: '600',
-    color: '#C4AAFF',
+    color: glass.purple,
   },
   emptyBox: {
     alignItems: 'center',
@@ -3332,15 +3377,15 @@ const styles = StyleSheet.create({
   },
   emptyText: {
     fontSize: 13,
-    color: 'rgba(255,255,255,0.45)',
+    color: glass.textMuted,
   },
   // 360 card
   itemCard360: {
-    backgroundColor: 'rgba(255,255,255,0.06)',
+    backgroundColor: glass.bgCard,
     borderRadius: 16,
     padding: 14,
     borderWidth: 1,
-    borderColor: 'rgba(196,170,255,0.15)',
+    borderColor: glass.borderPurple,
   },
   itemTopRow360: {
     flexDirection: 'row',
@@ -3350,7 +3395,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 4,
-    backgroundColor: '#0D1511',
+    backgroundColor: glass.bgInput,
     paddingHorizontal: 8,
     paddingVertical: 4,
     borderRadius: 6,
@@ -3358,7 +3403,7 @@ const styles = StyleSheet.create({
   },
   urlChipText: {
     fontSize: 10,
-    color: '#C4AAFF',
+    color: glass.purple,
     fontWeight: '600',
   },
   itemBottomActions360: {
@@ -3368,13 +3413,13 @@ const styles = StyleSheet.create({
     marginTop: 12,
     paddingTop: 10,
     borderTopWidth: 1,
-    borderTopColor: 'rgba(255, 255, 255, 0.06)',
+    borderTopColor: glass.borderSubtle,
   },
   previewInPageBtn: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
-    backgroundColor: '#9B5CFF',
+    backgroundColor: glass.purpleBright,
     paddingHorizontal: 12,
     paddingVertical: 6,
     borderRadius: 8,
@@ -3389,11 +3434,11 @@ const styles = StyleSheet.create({
   },
   // Staff card
   staffCard: {
-    backgroundColor: 'rgba(255,255,255,0.06)',
+    backgroundColor: glass.bgCard,
     borderRadius: 16,
     padding: 14,
     borderWidth: 1,
-    borderColor: 'rgba(196,170,255,0.15)',
+    borderColor: glass.borderPurple,
   },
   staffHeaderRow: {
     flexDirection: 'row',
@@ -3404,21 +3449,21 @@ const styles = StyleSheet.create({
     width: 38,
     height: 38,
     borderRadius: 10,
-    backgroundColor: '#1A3326',
+    backgroundColor: glass.purpleDim,
     alignItems: 'center',
     justifyContent: 'center',
   },
   staffName: {
     fontSize: 14,
     fontWeight: '800',
-    color: '#FFFFFF',
+    color: glass.text,
   },
   staffMeta: {
     fontSize: 11,
-    color: 'rgba(255,255,255,0.45)',
+    color: glass.textMuted,
   },
   roleTag: {
-    backgroundColor: '#1E3528',
+    backgroundColor: glass.purpleDim,
     borderRadius: 6,
     paddingHorizontal: 8,
     paddingVertical: 3,
@@ -3426,13 +3471,13 @@ const styles = StyleSheet.create({
   roleTagText: {
     fontSize: 10,
     fontWeight: '700',
-    color: '#C4AAFF',
+    color: glass.purple,
     textTransform: 'capitalize',
   },
   delegatedPowersHeading: {
     fontSize: 11,
     fontWeight: '700',
-    color: 'rgba(255,255,255,0.45)',
+    color: glass.textMuted,
     marginTop: 12,
     marginBottom: 6,
   },
@@ -3448,18 +3493,18 @@ const styles = StyleSheet.create({
     paddingHorizontal: 8,
     paddingVertical: 6,
     borderRadius: 8,
-    backgroundColor: '#0D1511',
+    backgroundColor: glass.bgInput,
     borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.08)',
+    borderColor: glass.border,
   },
   powerToggleBtnActive: {
-    backgroundColor: '#9B5CFF',
-    borderColor: '#C4AAFF',
+    backgroundColor: glass.purpleBright,
+    borderColor: glass.purple,
   },
   powerToggleText: {
     fontSize: 11,
     fontWeight: '600',
-    color: 'rgba(255,255,255,0.45)',
+    color: glass.textMuted,
   },
   powerToggleTextActive: {
     color: '#FFFFFF',
@@ -3469,19 +3514,19 @@ const styles = StyleSheet.create({
     flex: 1,
     paddingVertical: 10,
     borderRadius: 8,
-    backgroundColor: '#0E1712',
+    backgroundColor: glass.bgInput,
     borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.08)',
+    borderColor: glass.border,
     alignItems: 'center',
   },
   roleChoiceBtnActive: {
-    backgroundColor: '#9B5CFF',
-    borderColor: '#C4AAFF',
+    backgroundColor: glass.purpleBright,
+    borderColor: glass.purple,
   },
   roleChoiceText: {
     fontSize: 12,
     fontWeight: '600',
-    color: 'rgba(255,255,255,0.45)',
+    color: glass.textMuted,
   },
   roleChoiceTextActive: {
     color: '#FFFFFF',
@@ -3490,19 +3535,19 @@ const styles = StyleSheet.create({
   // Modals
   modalOverlay: {
     flex: 1,
-    backgroundColor: 'rgba(0,0,0,0.8)',
+    backgroundColor: glass.bgModal,
     justifyContent: 'center',
     alignItems: 'center',
     padding: 20,
   },
   modalCard: {
-    backgroundColor: 'rgba(255,255,255,0.06)',
+    backgroundColor: glass.bgModalCard,
     borderRadius: 22,
     padding: 22,
     width: '100%',
     maxWidth: 480,
     borderWidth: 1,
-    borderColor: 'rgba(196,170,255,0.15)',
+    borderColor: glass.borderPurple,
   },
   modalTop: {
     flexDirection: 'row',
@@ -3513,41 +3558,41 @@ const styles = StyleSheet.create({
   modalHeading: {
     fontSize: 18,
     fontWeight: '800',
-    color: '#FFFFFF',
+    color: glass.text,
   },
   inputLabel: {
     fontSize: 12,
     fontWeight: '700',
-    color: 'rgba(255,255,255,0.45)',
+    color: glass.textMuted,
     marginTop: 10,
     marginBottom: 4,
   },
   textInput: {
-    backgroundColor: '#0E1712',
+    backgroundColor: glass.bgInput,
     borderWidth: 1,
-    borderColor: 'rgba(196,170,255,0.15)',
+    borderColor: glass.borderPurple,
     borderRadius: 12,
     paddingHorizontal: 14,
     paddingVertical: 10,
-    color: '#FFFFFF',
+    color: glass.text,
     fontSize: 14,
   },
   choiceChip: {
     paddingHorizontal: 12,
     paddingVertical: 6,
     borderRadius: 8,
-    backgroundColor: '#0E1712',
+    backgroundColor: glass.bgInput,
     borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.08)',
+    borderColor: glass.border,
     marginRight: 6,
   },
   choiceChipActive: {
-    backgroundColor: '#9B5CFF',
-    borderColor: '#C4AAFF',
+    backgroundColor: glass.purpleBright,
+    borderColor: glass.purple,
   },
   choiceChipText: {
     fontSize: 11,
-    color: 'rgba(255,255,255,0.45)',
+    color: glass.textMuted,
     fontWeight: '600',
   },
   choiceChipTextActive: {
@@ -3564,14 +3609,14 @@ const styles = StyleSheet.create({
   checkboxLabel: {
     fontSize: 13,
     fontWeight: '700',
-    color: '#FFFFFF',
+    color: glass.text,
   },
   saveSpotBtn: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
     gap: 8,
-    backgroundColor: '#9B5CFF',
+    backgroundColor: glass.purpleBright,
     borderRadius: 12,
     paddingVertical: 14,
     marginTop: 18,
@@ -3587,52 +3632,52 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     paddingVertical: 6,
     borderBottomWidth: 1,
-    borderBottomColor: 'rgba(255, 255, 255, 0.05)',
+    borderBottomColor: glass.borderSubtle,
   },
   detailLabel: {
     fontSize: 12,
-    color: 'rgba(255,255,255,0.45)',
+    color: glass.textMuted,
     fontWeight: '600',
   },
   detailValue: {
     fontSize: 13,
-    color: '#FFFFFF',
+    color: glass.text,
     fontWeight: '700',
   },
   detailHighlightCard: {
-    backgroundColor: '#0E1712',
+    backgroundColor: glass.bgInput,
     borderRadius: 12,
     padding: 12,
     marginVertical: 10,
     borderWidth: 1,
-    borderColor: 'rgba(196,170,255,0.2)',
+    borderColor: glass.borderPurple,
   },
   detailHighlightTitle: {
     fontSize: 11,
     fontWeight: '700',
-    color: '#C4AAFF',
+    color: glass.purple,
     textTransform: 'uppercase',
     letterSpacing: 0.5,
   },
   detailTeacherName: {
     fontSize: 15,
     fontWeight: '800',
-    color: '#FFFFFF',
+    color: glass.text,
     marginTop: 4,
   },
   detailHighlightPhone: {
     fontSize: 12,
     fontWeight: '700',
-    color: '#C4AAFF',
+    color: glass.purple,
   },
   detailHighlightEmail: {
     fontSize: 12,
     fontWeight: '600',
-    color: 'rgba(255,255,255,0.45)',
+    color: glass.textMuted,
   },
   detailDesc: {
     fontSize: 12,
-    color: 'rgba(255,255,255,0.45)',
+    color: glass.textMuted,
     lineHeight: 18,
     marginTop: 4,
   },
@@ -3647,7 +3692,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     gap: 6,
-    backgroundColor: '#9B5CFF',
+    backgroundColor: glass.purpleBright,
     paddingVertical: 10,
     borderRadius: 10,
   },
@@ -3661,17 +3706,17 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     gap: 6,
-    backgroundColor: 'rgba(239, 68, 68, 0.1)',
+    backgroundColor: glass.dangerDim,
     paddingHorizontal: 16,
     paddingVertical: 10,
     borderRadius: 10,
     borderWidth: 1,
-    borderColor: 'rgba(239, 68, 68, 0.25)',
+    borderColor: glass.dangerBorder,
   },
   modalDeleteBtnText: {
     fontSize: 13,
     fontWeight: '700',
-    color: CampusTheme.colors.danger,
+    color: glass.danger,
   },
   // Manage Departments modal
   addDeptBtn: {
@@ -3679,7 +3724,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     gap: 4,
-    backgroundColor: '#9B5CFF',
+    backgroundColor: glass.purpleBright,
     paddingHorizontal: 14,
     borderRadius: 10,
   },
@@ -3692,21 +3737,21 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    backgroundColor: '#0D0018',
+    backgroundColor: glass.bgInput,
     padding: 10,
     borderRadius: 10,
     marginBottom: 6,
     borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.05)',
+    borderColor: glass.borderSubtle,
   },
   deptItemName: {
     fontSize: 13,
     fontWeight: '700',
-    color: '#FFFFFF',
+    color: glass.text,
   },
   deptItemCode: {
     fontSize: 10,
-    color: '#C4AAFF',
+    color: glass.purple,
     fontWeight: '600',
   },
   deleteDeptBtn: {

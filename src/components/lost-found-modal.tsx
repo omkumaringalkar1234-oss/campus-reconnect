@@ -1,6 +1,7 @@
 import { Ionicons } from '@expo/vector-icons';
-import React, { useState, useEffect, useMemo } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import {
+  Alert,
   Modal,
   Pressable,
   ScrollView,
@@ -8,15 +9,15 @@ import {
   Text,
   TextInput,
   View,
-  Alert,
 } from 'react-native';
 
-import { Glass } from '@/constants/glass-theme';
+import { GlassTheme } from '@/constants/glass-theme';
+import { useAppTheme } from '@/context/theme-context';
 import {
-  LostFoundService,
+  LOST_FOUND_CATEGORIES,
   LostFoundItem,
   LostFoundItemType,
-  LOST_FOUND_CATEGORIES,
+  LostFoundService,
 } from '@/services/lost-found-service';
 
 interface LostFoundModalProps {
@@ -25,6 +26,8 @@ interface LostFoundModalProps {
 }
 
 export function LostFoundModal({ visible, onClose }: LostFoundModalProps) {
+  const { glass } = useAppTheme();
+  const styles = useMemo(() => createStyles(glass), [glass]);
   const [items, setItems] = useState<LostFoundItem[]>([]);
   const [activeTab, setActiveTab] = useState<'browse' | 'report'>('browse');
   const [typeFilter, setTypeFilter] = useState<'all' | 'lost' | 'found'>('all');
@@ -100,13 +103,13 @@ export function LostFoundModal({ visible, onClose }: LostFoundModalProps) {
           <View style={styles.headerRow}>
             <View>
               <View style={styles.titleRow}>
-                <Ionicons name="search" size={22} color={Glass.purple} />
+                <Ionicons name="search" size={22} color={glass.purple} />
                 <Text style={styles.titleText}>Campus Lost & Found</Text>
               </View>
               <Text style={styles.subtitleText}>RSCOE Tathawade Student Belongings Board</Text>
             </View>
             <Pressable onPress={onClose} style={styles.closeBtn}>
-              <Ionicons name="close" size={20} color={Glass.text} />
+              <Ionicons name="close" size={20} color={glass.text} />
             </Pressable>
           </View>
 
@@ -122,7 +125,7 @@ export function LostFoundModal({ visible, onClose }: LostFoundModalProps) {
               <Ionicons
                 name="list-outline"
                 size={16}
-                color={activeTab === 'browse' ? Glass.purpleBright : Glass.textMuted}
+                color={activeTab === 'browse' ? glass.purpleBright : glass.textMuted}
               />
               <Text
                 style={[
@@ -144,12 +147,12 @@ export function LostFoundModal({ visible, onClose }: LostFoundModalProps) {
               <Ionicons
                 name="add-circle-outline"
                 size={16}
-                color={activeTab === 'report' ? Glass.tealBright : Glass.textMuted}
+                color={activeTab === 'report' ? glass.tealBright : glass.textMuted}
               />
               <Text
                 style={[
                   styles.segmentBtnText,
-                  activeTab === 'report' && { color: Glass.tealBright, fontWeight: '700' },
+                  activeTab === 'report' && { color: glass.tealBright, fontWeight: '700' },
                 ]}
               >
                 Report Item
@@ -211,7 +214,7 @@ export function LostFoundModal({ visible, onClose }: LostFoundModalProps) {
               <ScrollView style={styles.listScroll} contentContainerStyle={{ paddingBottom: 40 }}>
                 {filteredItems.length === 0 ? (
                   <View style={styles.emptyBox}>
-                    <Ionicons name="file-tray-outline" size={32} color={Glass.textDim} />
+                    <Ionicons name="file-tray-outline" size={32} color={glass.textDim} />
                     <Text style={styles.emptyText}>No items found matching the selected filters.</Text>
                   </View>
                 ) : (
@@ -225,15 +228,15 @@ export function LostFoundModal({ visible, onClose }: LostFoundModalProps) {
                               styles.typeBadge,
                               {
                                 backgroundColor: isFound
-                                  ? 'rgba(74, 222, 128, 0.15)'
-                                  : 'rgba(248, 113, 113, 0.15)',
+                                  ? glass.successDim
+                                  : glass.dangerDim,
                               },
                             ]}
                           >
                             <Text
                               style={[
                                 styles.typeBadgeText,
-                                { color: isFound ? '#4ADE80' : '#F87171' },
+                                { color: isFound ? glass.success : glass.danger },
                               ]}
                             >
                               {item.type.toUpperCase()}
@@ -247,11 +250,11 @@ export function LostFoundModal({ visible, onClose }: LostFoundModalProps) {
 
                         <View style={styles.itemFooter}>
                           <View style={styles.itemFooterItem}>
-                            <Ionicons name="location-outline" size={13} color={Glass.textMuted} />
+                            <Ionicons name="location-outline" size={13} color={glass.textMuted} />
                             <Text style={styles.itemFooterText}>{item.location}</Text>
                           </View>
                           <View style={styles.itemFooterItem}>
-                            <Ionicons name="calendar-outline" size={13} color={Glass.textMuted} />
+                            <Ionicons name="calendar-outline" size={13} color={glass.textMuted} />
                             <Text style={styles.itemFooterText}>{item.eventDate}</Text>
                           </View>
                         </View>
@@ -316,7 +319,7 @@ export function LostFoundModal({ visible, onClose }: LostFoundModalProps) {
                 <TextInput
                   style={styles.formInput}
                   placeholder="e.g. Blue Titan Watch, ID card holder"
-                  placeholderTextColor={Glass.textDim}
+                  placeholderTextColor={glass.textDim}
                   value={title}
                   onChangeText={setTitle}
                 />
@@ -348,7 +351,7 @@ export function LostFoundModal({ visible, onClose }: LostFoundModalProps) {
                 <TextInput
                   style={styles.formInput}
                   placeholder="e.g. Canteen 1st floor, Library table 5"
-                  placeholderTextColor={Glass.textDim}
+                  placeholderTextColor={glass.textDim}
                   value={location}
                   onChangeText={setLocation}
                 />
@@ -357,7 +360,7 @@ export function LostFoundModal({ visible, onClose }: LostFoundModalProps) {
                 <TextInput
                   style={[styles.formInput, { height: 75, textAlignVertical: 'top' }]}
                   placeholder="Describe color, brand, condition, or identifying marks..."
-                  placeholderTextColor={Glass.textDim}
+                  placeholderTextColor={glass.textDim}
                   multiline
                   value={description}
                   onChangeText={setDescription}
@@ -367,7 +370,7 @@ export function LostFoundModal({ visible, onClose }: LostFoundModalProps) {
                 <TextInput
                   style={styles.formInput}
                   placeholder="e.g. Submitted at Security Gate 1, or WhatsApp: 98..."
-                  placeholderTextColor={Glass.textDim}
+                  placeholderTextColor={glass.textDim}
                   value={contactHint}
                   onChangeText={setContactHint}
                 />
@@ -385,18 +388,18 @@ export function LostFoundModal({ visible, onClose }: LostFoundModalProps) {
   );
 }
 
-const styles = StyleSheet.create({
+const createStyles = (glass: GlassTheme) => StyleSheet.create({
   backdrop: {
     flex: 1,
-    backgroundColor: 'rgba(0, 0, 0, 0.75)',
+    backgroundColor: glass.bgModal,
     justifyContent: 'flex-end',
   },
   sheetContainer: {
-    backgroundColor: '#0F0318',
+    backgroundColor: glass.bgElevated,
     borderTopLeftRadius: 28,
     borderTopRightRadius: 28,
     borderWidth: 1,
-    borderColor: 'rgba(196,170,255,0.25)',
+    borderColor: glass.borderPurple,
     maxHeight: '92%',
     minHeight: '75%',
     paddingTop: 18,
@@ -416,30 +419,30 @@ const styles = StyleSheet.create({
   titleText: {
     fontSize: 18,
     fontWeight: '700',
-    color: Glass.text,
+    color: glass.text,
     fontFamily: 'SpaceGrotesk_700Bold',
   },
   subtitleText: {
     fontSize: 11,
-    color: Glass.textMuted,
+    color: glass.textMuted,
     marginTop: 2,
   },
   closeBtn: {
     width: 36,
     height: 36,
     borderRadius: 18,
-    backgroundColor: 'rgba(255, 255, 255, 0.08)',
+    backgroundColor: glass.bgLayer,
     alignItems: 'center',
     justifyContent: 'center',
   },
   segmentRow: {
     flexDirection: 'row',
-    backgroundColor: 'rgba(255, 255, 255, 0.05)',
+    backgroundColor: glass.bgLayer,
     borderRadius: 14,
     padding: 4,
     marginBottom: 12,
     borderWidth: 1,
-    borderColor: Glass.border,
+    borderColor: glass.border,
   },
   segmentBtn: {
     flex: 1,
@@ -451,17 +454,17 @@ const styles = StyleSheet.create({
     borderRadius: 10,
   },
   segmentBtnActive: {
-    backgroundColor: 'rgba(196, 170, 255, 0.16)',
-    borderColor: 'rgba(196, 170, 255, 0.35)',
+    backgroundColor: glass.purpleDim,
+    borderColor: glass.borderPurple,
     borderWidth: 1,
   },
   segmentBtnText: {
     fontSize: 13,
     fontWeight: '600',
-    color: Glass.textMuted,
+    color: glass.textMuted,
   },
   segmentBtnTextActive: {
-    color: Glass.purpleBright,
+    color: glass.purpleBright,
     fontWeight: '700',
   },
   typeToggleRow: {
@@ -473,42 +476,42 @@ const styles = StyleSheet.create({
     flex: 1,
     paddingVertical: 7,
     borderRadius: 10,
-    backgroundColor: 'rgba(255, 255, 255, 0.04)',
+    backgroundColor: glass.bgLayer,
     alignItems: 'center',
     borderWidth: 1,
-    borderColor: Glass.border,
+    borderColor: glass.border,
   },
   typeFilterBtnActive: {
-    backgroundColor: Glass.purpleDim,
-    borderColor: Glass.purple,
+    backgroundColor: glass.purpleDim,
+    borderColor: glass.purple,
   },
   typeFilterText: {
     fontSize: 11,
     fontWeight: '700',
-    color: Glass.textMuted,
+    color: glass.textMuted,
   },
   typeFilterTextActive: {
-    color: Glass.purpleBright,
+    color: glass.purpleBright,
   },
   catPill: {
     paddingHorizontal: 12,
     paddingVertical: 6,
     borderRadius: 16,
-    backgroundColor: 'rgba(255, 255, 255, 0.04)',
+    backgroundColor: glass.bgLayer,
     borderWidth: 1,
-    borderColor: Glass.border,
+    borderColor: glass.border,
   },
   catPillActive: {
-    backgroundColor: Glass.purpleDim,
-    borderColor: Glass.purple,
+    backgroundColor: glass.purpleDim,
+    borderColor: glass.purple,
   },
   catPillText: {
     fontSize: 11,
-    color: Glass.textSub,
+    color: glass.textSub,
     fontWeight: '500',
   },
   catPillTextActive: {
-    color: Glass.purpleBright,
+    color: glass.purpleBright,
     fontWeight: '700',
   },
   listScroll: {
@@ -521,13 +524,13 @@ const styles = StyleSheet.create({
   },
   emptyText: {
     fontSize: 12,
-    color: Glass.textMuted,
+    color: glass.textMuted,
     textAlign: 'center',
   },
   itemCard: {
-    backgroundColor: 'rgba(255, 255, 255, 0.04)',
+    backgroundColor: glass.bgCard,
     borderWidth: 1,
-    borderColor: Glass.border,
+    borderColor: glass.border,
     borderRadius: 16,
     padding: 14,
     marginBottom: 10,
@@ -550,17 +553,17 @@ const styles = StyleSheet.create({
   },
   itemCatBadge: {
     fontSize: 11,
-    color: Glass.textMuted,
+    color: glass.textMuted,
     fontWeight: '600',
   },
   itemTitle: {
     fontSize: 15,
     fontWeight: '700',
-    color: Glass.text,
+    color: glass.text,
   },
   itemDesc: {
     fontSize: 12,
-    color: Glass.textSub,
+    color: glass.textSub,
     marginTop: 4,
     lineHeight: 16,
   },
@@ -571,7 +574,7 @@ const styles = StyleSheet.create({
     marginTop: 10,
     paddingTop: 8,
     borderTopWidth: 1,
-    borderTopColor: 'rgba(255, 255, 255, 0.06)',
+    borderTopColor: glass.borderSubtle,
   },
   itemFooterItem: {
     flexDirection: 'row',
@@ -580,19 +583,19 @@ const styles = StyleSheet.create({
   },
   itemFooterText: {
     fontSize: 11,
-    color: Glass.textMuted,
+    color: glass.textMuted,
   },
   formCard: {
-    backgroundColor: 'rgba(255, 255, 255, 0.04)',
+    backgroundColor: glass.bgCard,
     borderWidth: 1,
-    borderColor: Glass.border,
+    borderColor: glass.border,
     borderRadius: 16,
     padding: 16,
   },
   formLabel: {
     fontSize: 11,
     fontWeight: '700',
-    color: Glass.purple,
+    color: glass.purple,
     marginBottom: 6,
     marginTop: 8,
     textTransform: 'uppercase',
@@ -611,9 +614,9 @@ const styles = StyleSheet.create({
     gap: 6,
     paddingVertical: 10,
     borderRadius: 10,
-    backgroundColor: 'rgba(255, 255, 255, 0.05)',
+    backgroundColor: glass.bgLayer,
     borderWidth: 1,
-    borderColor: Glass.border,
+    borderColor: glass.border,
   },
   formTypeBtnLostActive: {
     backgroundColor: '#DC2626',
@@ -626,16 +629,16 @@ const styles = StyleSheet.create({
   formTypeBtnText: {
     fontSize: 12,
     fontWeight: '700',
-    color: Glass.textSub,
+    color: glass.textSub,
   },
   formInput: {
-    backgroundColor: 'rgba(255, 255, 255, 0.06)',
+    backgroundColor: glass.bgInput,
     borderRadius: 10,
     borderWidth: 1,
-    borderColor: Glass.border,
+    borderColor: glass.border,
     paddingHorizontal: 12,
     paddingVertical: 8,
-    color: Glass.text,
+    color: glass.text,
     fontSize: 13,
     marginBottom: 6,
   },
@@ -649,20 +652,20 @@ const styles = StyleSheet.create({
     paddingHorizontal: 10,
     paddingVertical: 5,
     borderRadius: 8,
-    backgroundColor: 'rgba(255, 255, 255, 0.05)',
+    backgroundColor: glass.bgLayer,
     borderWidth: 1,
-    borderColor: Glass.border,
+    borderColor: glass.border,
   },
   catOptionActive: {
-    backgroundColor: Glass.purpleDim,
-    borderColor: Glass.purple,
+    backgroundColor: glass.purpleDim,
+    borderColor: glass.purple,
   },
   catOptionText: {
     fontSize: 11,
-    color: Glass.textMuted,
+    color: glass.textMuted,
   },
   catOptionTextActive: {
-    color: Glass.purpleBright,
+    color: glass.purpleBright,
     fontWeight: '700',
   },
   submitBtn: {
@@ -670,7 +673,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     gap: 8,
-    backgroundColor: Glass.purpleBright,
+    backgroundColor: glass.purpleBright,
     paddingVertical: 12,
     borderRadius: 12,
     marginTop: 16,

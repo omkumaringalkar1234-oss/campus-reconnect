@@ -8,11 +8,42 @@ import { PaymentRecord, PaymentStatus } from '@/types';
 // In-memory payment ledger
 let paymentRecords: PaymentRecord[] = [];
 
-const safeFirestoreWrite = (promise: Promise<any>, timeoutMs = 1200) => {
-  Promise.race([
-    promise,
-    new Promise((_, reject) => setTimeout(() => reject(new Error('timeout')), timeoutMs)),
-  ]).catch(() => {});
+const sanitizeForFirestore = <T>(value: T): T => {
+  if (Array.isArray(value)) {
+    return value
+      .filter((item) => item !== undefined)
+      .map((item) => sanitizeForFirestore(item)) as unknown as T;
+  }
+  if (value && typeof value === 'object' && !(value instanceof Date)) {
+    const out: Record<string, any> = {};
+    for (const [k, v] of Object.entries(value as Record<string, any>)) {
+      if (v !== undefined) {
+        out[k] = sanitizeForFirestore(v);
+      }
+    }
+    return out as T;
+  }
+  return value;
+};
+
+const safeSetPaymentDoc = (ref: any, data: any, timeoutMs = 1200) => {
+  try {
+    const clean = sanitizeForFirestore(data);
+    Promise.race([
+      setDoc(ref, clean),
+      new Promise((_, reject) => setTimeout(() => reject(new Error('timeout')), timeoutMs)),
+    ]).catch(() => {});
+  } catch {}
+};
+
+const safeUpdatePaymentDoc = (ref: any, data: any, timeoutMs = 1200) => {
+  try {
+    const clean = sanitizeForFirestore(data);
+    Promise.race([
+      updateDoc(ref, clean),
+      new Promise((_, reject) => setTimeout(() => reject(new Error('timeout')), timeoutMs)),
+    ]).catch(() => {});
+  } catch {}
 };
 
 // Razorpay Test Key (Official instant sandbox key for zero-fee evaluation)
@@ -110,7 +141,7 @@ export const PaymentService = {
                 verifiedAt: now,
               };
               paymentRecords.push(record);
-              safeFirestoreWrite(setDoc(doc(db, 'payments', paymentId), record));
+              safeSetPaymentDoc(doc(db, 'payments', paymentId), record);
 
               resolve({
                 success: true,
@@ -186,7 +217,7 @@ export const PaymentService = {
       verifiedAt: now,
     };
     paymentRecords.push(record);
-    safeFirestoreWrite(setDoc(doc(db, 'payments', paymentId), record));
+    safeSetPaymentDoc(doc(db, 'payments', paymentId), record);
 
     return {
       success: true,
@@ -251,7 +282,7 @@ export const PaymentService = {
     };
 
     paymentRecords.push(newRecord);
-    safeFirestoreWrite(setDoc(doc(db, 'payments', paymentId), newRecord));
+    safeSetPaymentDoc(doc(db, 'payments', paymentId), newRecord);
 
     return {
       paymentId,
@@ -308,13 +339,11 @@ export const PaymentService = {
     // Update order payment status in data service
     await DataService.switchOrderPaymentToUpi(orderId, upiRef.trim());
 
-    safeFirestoreWrite(
-      updateDoc(doc(db, 'payments', record.id), {
-        status: 'paid',
-        upiRef: record.upiRef,
-        verifiedAt: now,
-      })
-    );
+    safeUpdatePaymentDoc(doc(db, 'payments', record.id), {
+      status: 'paid',
+      upiRef: record.upiRef,
+      verifiedAt: now,
+    });
 
     return {
       success: true,
@@ -346,7 +375,7 @@ export const PaymentService = {
     };
 
     paymentRecords.push(newRecord);
-    safeFirestoreWrite(setDoc(doc(db, 'payments', paymentId), newRecord));
+    safeSetPaymentDoc(doc(db, 'payments', paymentId), newRecord);
 
     return newRecord;
   },

@@ -1,6 +1,6 @@
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
-import React, { useState, useEffect } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   Alert,
   Modal,
@@ -13,8 +13,9 @@ import {
   View,
 } from 'react-native';
 
-import { Glass } from '@/constants/glass-theme';
+import { GlassTheme } from '@/constants/glass-theme';
 import { useAuth } from '@/context/auth-context';
+import { useAppTheme } from '@/context/theme-context';
 import { DataService } from '@/services/data-service';
 import { TimetableSlot, Notice, UserProfile } from '@/types';
 import {
@@ -27,6 +28,8 @@ import {
 export default function TeacherStaffScreen() {
   const router = useRouter();
   const { college, profile, logout } = useAuth();
+  const { glass, isDark, toggleTheme } = useAppTheme();
+  const styles = useMemo(() => createStyles(glass), [glass]);
 
   const [timetable, setTimetable] = useState<TimetableSlot[]>([]);
   const [notices, setNotices] = useState<Notice[]>([]);
@@ -171,7 +174,7 @@ export default function TeacherStaffScreen() {
       <GlassView variant="default" style={styles.header}>
         <View style={styles.headerLeft}>
           <GlassView variant="default" style={styles.badge}>
-            <Ionicons name="school" size={18} color={Glass.text} />
+            <Ionicons name="school" size={18} color={glass.text} />
           </GlassView>
           <View>
             <Text style={styles.headerTitle}>FACULTY PORTAL</Text>
@@ -182,10 +185,34 @@ export default function TeacherStaffScreen() {
         </View>
 
         <View style={styles.headerRight}>
+          <Pressable
+            accessibilityLabel={isDark ? 'Switch to light mode' : 'Switch to dark mode'}
+            onPress={toggleTheme}
+            style={{
+              flexDirection: 'row',
+              alignItems: 'center',
+              gap: 5,
+              paddingHorizontal: 10,
+              paddingVertical: 6,
+              borderRadius: glass.radius.sm,
+              backgroundColor: glass.bgLayer,
+              borderWidth: 1,
+              borderColor: glass.borderPurple,
+            }}
+          >
+            <Ionicons
+              name={isDark ? 'sunny-outline' : 'moon-outline'}
+              size={15}
+              color={isDark ? glass.gold : glass.purpleBright}
+            />
+            <Text style={{ fontSize: 11, fontWeight: '700', color: glass.text }}>
+              {isDark ? 'Light' : 'Dark'}
+            </Text>
+          </Pressable>
           <GlassButton
             variant="ghost"
             size="sm"
-            leftIcon={<Ionicons name="swap-horizontal" size={15} color={Glass.purple} />}
+            leftIcon={<Ionicons name="swap-horizontal" size={15} color={glass.purple} />}
             onPress={() => router.replace('/login')}
           >
             Switch
@@ -193,7 +220,7 @@ export default function TeacherStaffScreen() {
           <GlassButton
             variant="danger"
             size="sm"
-            leftIcon={<Ionicons name="log-out-outline" size={18} color={Glass.text} />}
+            leftIcon={<Ionicons name="log-out-outline" size={18} color={glass.text} />}
             onPress={logout}
           >
             Sign Out
@@ -205,7 +232,7 @@ export default function TeacherStaffScreen() {
         {/* Class Teacher Announcement Box */}
         {profile?.isClassTeacher && (
           <GlassCard variant="hero" style={styles.classTeacherCard}>
-            <Ionicons name="ribbon" size={24} color={Glass.purple} />
+            <Ionicons name="ribbon" size={24} color={glass.purple} />
             <View style={styles.classTeacherInfo}>
               <Text style={styles.classTeacherTitle}>Class Teacher Assignment</Text>
               <Text style={styles.classTeacherSub}>
@@ -241,7 +268,7 @@ export default function TeacherStaffScreen() {
               <GlassCard key={std.uid} variant="default" style={styles.studentCard}>
                 <View style={styles.studentTopRow}>
                   <View style={styles.studentIconBox}>
-                    <Ionicons name="school" size={20} color={Glass.purple} />
+                    <Ionicons name="school" size={20} color={glass.purple} />
                   </View>
                   <View style={{ flex: 1 }}>
                     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
@@ -277,7 +304,7 @@ export default function TeacherStaffScreen() {
                         <Ionicons
                           name={showPass ? 'eye-off' : 'eye'}
                           size={15}
-                          color={Glass.purple}
+                          color={glass.purple}
                         />
                       </Pressable>
                     </View>
@@ -297,7 +324,7 @@ export default function TeacherStaffScreen() {
                       }
                     }}
                   >
-                    <Ionicons name="copy-outline" size={13} color={Glass.purple} />
+                    <Ionicons name="copy-outline" size={13} color={glass.purple} />
                     <Text style={styles.copyBtnText}>Copy Credentials</Text>
                   </Pressable>
 
@@ -305,7 +332,7 @@ export default function TeacherStaffScreen() {
                     style={styles.deleteBtn}
                     onPress={() => handleDeleteStudent(std.uid)}
                   >
-                    <Ionicons name="trash-outline" size={13} color={Glass.danger} />
+                    <Ionicons name="trash-outline" size={13} color={glass.danger} />
                     <Text style={styles.deleteBtnText}>Delete</Text>
                   </Pressable>
                 </View>
@@ -315,14 +342,14 @@ export default function TeacherStaffScreen() {
 
           {students.length === 0 && (
             <GlassCard variant="subtle" style={styles.emptyCard}>
-              <Ionicons name="school-outline" size={28} color={Glass.textMuted} />
+              <Ionicons name="school-outline" size={28} color={glass.textMuted} />
               <Text style={styles.emptyText}>No students provisioned yet for this division.</Text>
             </GlassCard>
           )}
         </View>
 
         {/* MY TIMETABLE */}
-        <Text style={[styles.sectionTitle, { marginTop: Glass.space.xl }]}>My Teaching Timetable</Text>
+        <Text style={[styles.sectionTitle, { marginTop: glass.space.xl }]}>My Teaching Timetable</Text>
         <Text style={styles.sectionSub}>Scheduled classes and practical lab sessions</Text>
 
         <View style={styles.slotsList}>
@@ -330,7 +357,7 @@ export default function TeacherStaffScreen() {
             <GlassCard key={slot.id} variant="interactive" style={styles.slotCard}>
               <View style={styles.slotTop}>
                 <GlassView variant="subtle" style={styles.timeBadge}>
-                  <Ionicons name="time" size={12} color={Glass.purple} />
+                  <Ionicons name="time" size={12} color={glass.purple} />
                   <Text style={styles.timeBadgeText}>
                     {slot.startTime} – {slot.endTime}
                   </Text>
@@ -342,12 +369,12 @@ export default function TeacherStaffScreen() {
 
               <View style={styles.slotBottom}>
                 <View style={styles.metaRow}>
-                  <Ionicons name="location" size={14} color={Glass.purple} />
+                  <Ionicons name="location" size={14} color={glass.purple} />
                   <Text style={styles.metaText}>Room {slot.room}</Text>
                 </View>
 
                 <View style={styles.metaRow}>
-                  <Ionicons name="people" size={14} color={Glass.purple} />
+                  <Ionicons name="people" size={14} color={glass.purple} />
                   <Text style={styles.metaText}>
                     {slot.year} · {slot.division}
                   </Text>
@@ -358,7 +385,7 @@ export default function TeacherStaffScreen() {
         </View>
 
         {/* FACULTY NOTICES */}
-        <Text style={[styles.sectionTitle, { marginTop: Glass.space.xl }]}>Departmental Notices</Text>
+        <Text style={[styles.sectionTitle, { marginTop: glass.space.xl }]}>Departmental Notices</Text>
         <View style={styles.noticesList}>
           {notices.map((n) => (
             <GlassCard key={n.id} variant="default" style={styles.noticeCard}>
@@ -383,15 +410,15 @@ export default function TeacherStaffScreen() {
           <View style={styles.modalOverlay}>
             <GlassCard variant="elevated" style={styles.modalCard}>
               <View style={styles.modalHeader}>
-                <View style={[styles.modalIconBox, { backgroundColor: Glass.purpleDim }]}>
-                  <Ionicons name="school" size={22} color={Glass.purple} />
+                <View style={[styles.modalIconBox, { backgroundColor: glass.purpleDim }]}>
+                  <Ionicons name="school" size={22} color={glass.purple} />
                 </View>
                 <View style={{ flex: 1 }}>
                   <Text style={styles.modalTitle}>Issue Student ID & Password</Text>
                   <Text style={styles.modalSub}>{profile?.department} • Division A</Text>
                 </View>
                 <Pressable onPress={() => setShowStudentModal(false)}>
-                  <Ionicons name="close" size={22} color={Glass.textMuted} />
+                  <Ionicons name="close" size={22} color={glass.textMuted} />
                 </Pressable>
               </View>
 
@@ -400,7 +427,7 @@ export default function TeacherStaffScreen() {
                 <TextInput
                   style={styles.textInput}
                   placeholder="e.g. Rohan Sharma"
-                  placeholderTextColor={Glass.textDim}
+                  placeholderTextColor={glass.textDim}
                   value={studentName}
                   onChangeText={setStudentName}
                 />
@@ -411,7 +438,7 @@ export default function TeacherStaffScreen() {
                     <TextInput
                       style={styles.textInput}
                       placeholder="e.g. RBT26IT45"
-                      placeholderTextColor={Glass.textDim}
+                      placeholderTextColor={glass.textDim}
                       autoCapitalize="characters"
                       value={studentId}
                       onChangeText={setStudentId}
@@ -422,7 +449,7 @@ export default function TeacherStaffScreen() {
                     <TextInput
                       style={styles.textInput}
                       placeholder="e.g. A1 / 45"
-                      placeholderTextColor={Glass.textDim}
+                      placeholderTextColor={glass.textDim}
                       value={studentRoll}
                       onChangeText={setStudentRoll}
                     />
@@ -456,7 +483,7 @@ export default function TeacherStaffScreen() {
                 <TextInput
                   style={styles.textInput}
                   placeholder={`${studentId ? studentId.toLowerCase() : 'prn'}@jspm.edu`}
-                  placeholderTextColor={Glass.textDim}
+                  placeholderTextColor={glass.textDim}
                   autoCapitalize="none"
                   keyboardType="email-address"
                   value={studentEmail}
@@ -467,7 +494,7 @@ export default function TeacherStaffScreen() {
                 <TextInput
                   style={styles.textInput}
                   placeholder="Enter initial password"
-                  placeholderTextColor={Glass.textDim}
+                  placeholderTextColor={glass.textDim}
                   value={studentPass}
                   onChangeText={setStudentPass}
                 />
@@ -498,13 +525,13 @@ export default function TeacherStaffScreen() {
           <View style={styles.modalOverlay}>
             <GlassCard variant="elevated" style={styles.modalCard}>
               <View style={styles.modalHeader}>
-                <Ionicons name="checkmark-circle" size={26} color={Glass.teal} />
+                <Ionicons name="checkmark-circle" size={26} color={glass.teal} />
                 <View style={{ flex: 1 }}>
                   <Text style={styles.modalTitle}>Student Account Provisioned!</Text>
                   <Text style={styles.modalSub}>Ready to share with student</Text>
                 </View>
                 <Pressable onPress={() => setShowCreatedModal(false)}>
-                  <Ionicons name="close" size={22} color={Glass.textMuted} />
+                  <Ionicons name="close" size={22} color={glass.textMuted} />
                 </Pressable>
               </View>
 
@@ -515,7 +542,7 @@ export default function TeacherStaffScreen() {
                 </View>
                 <View style={styles.credRow}>
                   <Text style={styles.credLabel}>Student ID / PRN:</Text>
-                  <Text style={[styles.credValue, { color: Glass.purple, fontWeight: '800' }]}>
+                  <Text style={[styles.credValue, { color: glass.purple, fontWeight: '800' }]}>
                     {createdCredentials.studentId}
                   </Text>
                 </View>
@@ -525,7 +552,7 @@ export default function TeacherStaffScreen() {
                 </View>
                 <View style={styles.credRow}>
                   <Text style={styles.credLabel}>Password:</Text>
-                  <Text style={[styles.credValue, { color: Glass.teal, fontWeight: '800' }]}>
+                  <Text style={[styles.credValue, { color: glass.teal, fontWeight: '800' }]}>
                     {createdCredentials.password}
                   </Text>
                 </View>
@@ -570,102 +597,102 @@ export default function TeacherStaffScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const createStyles = (glass: GlassTheme) => StyleSheet.create({
   safeContainer: {
     flex: 1,
-    backgroundColor: Glass.bg,
+    backgroundColor: glass.bg,
   },
   header: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    paddingHorizontal: Glass.space.md,
+    paddingHorizontal: glass.space.md,
     paddingTop: 50,
-    paddingBottom: Glass.space.md,
-    marginBottom: Glass.space.md,
+    paddingBottom: glass.space.md,
+    marginBottom: glass.space.md,
   },
   headerLeft: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: Glass.space.sm,
+    gap: glass.space.sm,
   },
   badge: {
     width: 38,
     height: 38,
-    borderRadius: Glass.radius.md,
+    borderRadius: glass.radius.md,
     alignItems: 'center',
     justifyContent: 'center',
   },
   headerTitle: {
-    fontSize: Glass.fontSize.sm,
-    fontWeight: Glass.fontWeight.extrabold,
-    color: Glass.text,
+    fontSize: glass.fontSize.sm,
+    fontWeight: glass.fontWeight.extrabold,
+    color: glass.text,
     letterSpacing: 0.5,
   },
   headerSub: {
-    fontSize: Glass.fontSize.xs,
-    color: Glass.textMuted,
+    fontSize: glass.fontSize.xs,
+    color: glass.textMuted,
     marginTop: 1,
   },
   headerRight: {
     flexDirection: 'row',
-    gap: Glass.space.xs,
+    gap: glass.space.xs,
     alignItems: 'center',
   },
   container: {
     flex: 1,
   },
   contentContainer: {
-    paddingHorizontal: Glass.space.md,
-    paddingBottom: Glass.space.xl,
-    maxWidth: Glass.maxContentWidth,
+    paddingHorizontal: glass.space.md,
+    paddingBottom: glass.space.xl,
+    maxWidth: glass.maxContentWidth,
     alignSelf: 'center',
     width: '100%',
   },
   classTeacherCard: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: Glass.space.md,
-    padding: Glass.space.lg,
-    marginBottom: Glass.space.md,
+    gap: glass.space.md,
+    padding: glass.space.lg,
+    marginBottom: glass.space.md,
   },
   classTeacherInfo: {
     flex: 1,
   },
   classTeacherTitle: {
-    fontSize: Glass.fontSize.md,
-    fontWeight: Glass.fontWeight.extrabold,
-    color: Glass.text,
+    fontSize: glass.fontSize.md,
+    fontWeight: glass.fontWeight.extrabold,
+    color: glass.text,
   },
   classTeacherSub: {
-    fontSize: Glass.fontSize.sm,
-    color: Glass.purple,
-    marginTop: Glass.space.xs,
-    fontWeight: Glass.fontWeight.bold,
+    fontSize: glass.fontSize.sm,
+    color: glass.purple,
+    marginTop: glass.space.xs,
+    fontWeight: glass.fontWeight.bold,
   },
   sectionHeaderRow: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    marginTop: Glass.space.lg,
-    marginBottom: Glass.space.md,
+    marginTop: glass.space.lg,
+    marginBottom: glass.space.md,
     gap: 12,
   },
   sectionTitle: {
-    fontSize: Glass.fontSize.md,
-    fontWeight: Glass.fontWeight.extrabold,
-    color: Glass.text,
+    fontSize: glass.fontSize.md,
+    fontWeight: glass.fontWeight.extrabold,
+    color: glass.text,
   },
   sectionSub: {
-    fontSize: Glass.fontSize.xs,
-    color: Glass.textMuted,
+    fontSize: glass.fontSize.xs,
+    color: glass.textMuted,
     marginTop: 2,
   },
   studentsList: {
-    gap: Glass.space.sm,
+    gap: glass.space.sm,
   },
   studentCard: {
-    padding: Glass.space.md,
+    padding: glass.space.md,
   },
   studentTopRow: {
     flexDirection: 'row',
@@ -677,27 +704,27 @@ const styles = StyleSheet.create({
     width: 38,
     height: 38,
     borderRadius: 12,
-    backgroundColor: Glass.purpleDim,
+    backgroundColor: glass.purpleDim,
     alignItems: 'center',
     justifyContent: 'center',
   },
   studentName: {
     fontSize: 14,
     fontWeight: '800',
-    color: Glass.text,
+    color: glass.text,
   },
   studentMeta: {
     fontSize: 12,
-    color: Glass.textMuted,
+    color: glass.textMuted,
     marginTop: 2,
   },
   credBox: {
-    backgroundColor: 'rgba(0,0,0,0.25)',
+    backgroundColor: glass.bgLayer,
     borderRadius: 10,
     padding: 10,
     gap: 6,
     borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.06)',
+    borderColor: glass.borderSubtle,
   },
   credRow: {
     flexDirection: 'row',
@@ -706,11 +733,11 @@ const styles = StyleSheet.create({
   },
   credLabel: {
     fontSize: 12,
-    color: Glass.textMuted,
+    color: glass.textMuted,
   },
   credValue: {
     fontSize: 12,
-    color: Glass.text,
+    color: glass.text,
     fontWeight: '600',
   },
   studentActionRow: {
@@ -733,7 +760,7 @@ const styles = StyleSheet.create({
   copyBtnText: {
     fontSize: 11,
     fontWeight: '700',
-    color: Glass.purple,
+    color: glass.purple,
   },
   deleteBtn: {
     flexDirection: 'row',
@@ -747,7 +774,7 @@ const styles = StyleSheet.create({
   deleteBtnText: {
     fontSize: 11,
     fontWeight: '700',
-    color: Glass.danger,
+    color: glass.danger,
   },
   emptyCard: {
     alignItems: 'center',
@@ -757,81 +784,81 @@ const styles = StyleSheet.create({
   },
   emptyText: {
     fontSize: 12,
-    color: Glass.textMuted,
+    color: glass.textMuted,
   },
   slotsList: {
-    gap: Glass.space.sm,
-    marginTop: Glass.space.sm,
+    gap: glass.space.sm,
+    marginTop: glass.space.sm,
   },
   slotCard: {
-    padding: Glass.space.md,
+    padding: glass.space.md,
   },
   slotTop: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    marginBottom: Glass.space.sm,
+    marginBottom: glass.space.sm,
   },
   timeBadge: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: Glass.space.xs,
-    paddingHorizontal: Glass.space.sm,
-    paddingVertical: Glass.space.xs,
-    borderRadius: Glass.radius.sm,
+    gap: glass.space.xs,
+    paddingHorizontal: glass.space.sm,
+    paddingVertical: glass.space.xs,
+    borderRadius: glass.radius.sm,
   },
   timeBadgeText: {
-    fontSize: Glass.fontSize.sm,
-    fontWeight: Glass.fontWeight.bold,
-    color: Glass.purple,
+    fontSize: glass.fontSize.sm,
+    fontWeight: glass.fontWeight.bold,
+    color: glass.purple,
   },
   subjectText: {
-    fontSize: Glass.fontSize.md,
-    fontWeight: Glass.fontWeight.extrabold,
-    color: Glass.text,
-    marginBottom: Glass.space.md,
+    fontSize: glass.fontSize.md,
+    fontWeight: glass.fontWeight.extrabold,
+    color: glass.text,
+    marginBottom: glass.space.md,
   },
   slotBottom: {
     flexDirection: 'row',
-    gap: Glass.space.lg,
+    gap: glass.space.lg,
   },
   metaRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: Glass.space.xs,
+    gap: glass.space.xs,
   },
   metaText: {
-    fontSize: Glass.fontSize.sm,
-    color: Glass.textMuted,
-    fontWeight: Glass.fontWeight.medium,
+    fontSize: glass.fontSize.sm,
+    color: glass.textMuted,
+    fontWeight: glass.fontWeight.medium,
   },
   noticesList: {
-    gap: Glass.space.md,
-    marginTop: Glass.space.sm,
+    gap: glass.space.md,
+    marginTop: glass.space.sm,
   },
   noticeCard: {
-    padding: Glass.space.md,
+    padding: glass.space.md,
   },
   noticeTitle: {
-    fontSize: Glass.fontSize.md,
-    fontWeight: Glass.fontWeight.extrabold,
-    color: Glass.text,
-    marginBottom: Glass.space.xs,
+    fontSize: glass.fontSize.md,
+    fontWeight: glass.fontWeight.extrabold,
+    color: glass.text,
+    marginBottom: glass.space.xs,
   },
   noticeMeta: {
-    fontSize: Glass.fontSize.sm,
-    color: Glass.textMuted,
-    marginBottom: Glass.space.xs,
+    fontSize: glass.fontSize.sm,
+    color: glass.textMuted,
+    marginBottom: glass.space.xs,
   },
   noticeSummary: {
-    fontSize: Glass.fontSize.sm,
-    color: Glass.textSub,
-    lineHeight: Glass.lineHeight.normal * Glass.fontSize.sm,
+    fontSize: glass.fontSize.sm,
+    color: glass.textSub,
+    lineHeight: glass.lineHeight.normal * glass.fontSize.sm,
   },
   // Modal styles
   modalOverlay: {
     flex: 1,
-    backgroundColor: 'rgba(0,0,0,0.8)',
+    backgroundColor: glass.bgModal,
     justifyContent: 'center',
     alignItems: 'center',
     padding: 20,
@@ -858,58 +885,58 @@ const styles = StyleSheet.create({
   modalTitle: {
     fontSize: 16,
     fontWeight: '800',
-    color: Glass.text,
+    color: glass.text,
   },
   modalSub: {
     fontSize: 12,
-    color: Glass.textMuted,
+    color: glass.textMuted,
     marginTop: 2,
   },
   inputLabel: {
     fontSize: 12,
-    color: Glass.textMuted,
+    color: glass.textMuted,
     fontWeight: '600',
     marginTop: 10,
     marginBottom: 4,
   },
   textInput: {
-    backgroundColor: 'rgba(255,255,255,0.06)',
+    backgroundColor: glass.bgInput,
     borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.12)',
+    borderColor: glass.border,
     borderRadius: 10,
     paddingHorizontal: 12,
     paddingVertical: 10,
-    color: Glass.text,
+    color: glass.text,
     fontSize: 13,
   },
   divisionPill: {
     paddingHorizontal: 12,
     paddingVertical: 6,
     borderRadius: 8,
-    backgroundColor: 'rgba(255,255,255,0.06)',
+    backgroundColor: glass.bgLayer,
     borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.1)',
+    borderColor: glass.border,
   },
   divisionPillActive: {
-    backgroundColor: Glass.purple,
-    borderColor: Glass.purple,
+    backgroundColor: glass.purple,
+    borderColor: glass.purple,
   },
   divisionPillText: {
     fontSize: 12,
     fontWeight: '600',
-    color: Glass.textMuted,
+    color: glass.textMuted,
   },
   divisionPillTextActive: {
     color: '#fff',
     fontWeight: '800',
   },
   credCardBox: {
-    backgroundColor: 'rgba(0,0,0,0.3)',
+    backgroundColor: glass.bgLayer,
     borderRadius: 12,
     padding: 14,
     gap: 8,
     borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.08)',
+    borderColor: glass.border,
     marginTop: 10,
   },
 });

@@ -1,35 +1,37 @@
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
-import React, { useState, useEffect } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import {
+  ActivityIndicator,
   Alert,
-  Modal,
   Pressable,
   ScrollView,
   StyleSheet,
   Text,
   TextInput,
-  View,
-  ActivityIndicator,
+  View
 } from 'react-native';
 
-import { Glass } from '@/constants/glass-theme';
-import { useAuth } from '@/context/auth-context';
-import { DataService } from '@/services/data-service';
-import { College, UserProfile } from '@/types';
 import {
-  GlassCard,
-  GlassView,
   GlassBadge,
   GlassButton,
-  GlassSectionHeader,
-  GlassModal,
+  GlassCard,
   GlassInput,
+  GlassModal,
+  GlassSectionHeader,
+  GlassView,
 } from '@/components/ui/glass-components';
+import { GlassTheme } from '@/constants/glass-theme';
+import { useAuth } from '@/context/auth-context';
+import { useAppTheme } from '@/context/theme-context';
+import { DataService } from '@/services/data-service';
+import { College, UserProfile } from '@/types';
 
 export default function SuperAdminScreen() {
   const router = useRouter();
   const { profile, logout } = useAuth();
+  const { glass, isDark, toggleTheme } = useAppTheme();
+  const styles = useMemo(() => createStyles(glass), [glass]);
 
   const [colleges, setColleges] = useState<College[]>([]);
   const [collegeAdmins, setCollegeAdmins] = useState<UserProfile[]>([]);
@@ -62,7 +64,7 @@ export default function SuperAdminScreen() {
         setNewAdminCollegeId(cols[0].id);
       }
       // Ensure all college admins are provisioned to cloud auth for multi-device access
-      DataService.syncAllCollegeAdminsToCloud().catch(() => {});
+      DataService.syncAllCollegeAdminsToCloud().catch(() => { });
     } catch (e) {
       console.error('Error loading super admin data:', e);
     } finally {
@@ -169,7 +171,7 @@ export default function SuperAdminScreen() {
       <GlassView variant="default" style={styles.header}>
         <View style={styles.headerLeft}>
           <GlassView variant="default" style={styles.badge}>
-            <Ionicons name="planet" size={18} color={Glass.bg} />
+            <Ionicons name="planet" size={18} color={glass.bg} />
           </GlassView>
           <View>
             <View style={styles.adminNameRow}>
@@ -181,10 +183,34 @@ export default function SuperAdminScreen() {
         </View>
 
         <View style={styles.headerRight}>
+          <Pressable
+            accessibilityLabel={isDark ? 'Switch to light mode' : 'Switch to dark mode'}
+            onPress={toggleTheme}
+            style={{
+              flexDirection: 'row',
+              alignItems: 'center',
+              gap: 5,
+              paddingHorizontal: 10,
+              paddingVertical: 6,
+              borderRadius: glass.radius.sm,
+              backgroundColor: glass.bgLayer,
+              borderWidth: 1,
+              borderColor: glass.borderPurple,
+            }}
+          >
+            <Ionicons
+              name={isDark ? 'sunny-outline' : 'moon-outline'}
+              size={15}
+              color={isDark ? glass.gold : glass.purpleBright}
+            />
+            <Text style={{ fontSize: 11, fontWeight: '700', color: glass.text }}>
+              {isDark ? 'Light' : 'Dark'}
+            </Text>
+          </Pressable>
           <GlassButton
             variant="ghost"
             size="sm"
-            leftIcon={<Ionicons name="swap-horizontal" size={15} color={Glass.purple} />}
+            leftIcon={<Ionicons name="swap-horizontal" size={15} color={glass.purple} />}
             onPress={() => router.replace('/login')}
           >
             Portals
@@ -192,7 +218,7 @@ export default function SuperAdminScreen() {
           <GlassButton
             variant="danger"
             size="sm"
-            leftIcon={<Ionicons name="log-out-outline" size={18} color={Glass.text} />}
+            leftIcon={<Ionicons name="log-out-outline" size={18} color={glass.text} />}
             onPress={logout}
           >
             Sign Out
@@ -208,11 +234,11 @@ export default function SuperAdminScreen() {
             <Text style={styles.statLabel}>Active Campuses</Text>
           </GlassCard>
           <GlassCard variant="default" style={styles.statBox}>
-            <Text style={[styles.statValue, { color: Glass.purple }]}>{collegeAdmins.length}</Text>
+            <Text style={[styles.statValue, { color: glass.purple }]}>{collegeAdmins.length}</Text>
             <Text style={styles.statLabel}>College Admin IDs</Text>
           </GlassCard>
           <GlassCard variant="default" style={styles.statBox}>
-            <Text style={[styles.statValue, { color: Glass.teal }]}>
+            <Text style={[styles.statValue, { color: glass.teal }]}>
               {colleges.reduce((sum, c) => sum + (c.studentCount || 0), 0).toLocaleString()}
             </Text>
             <Text style={styles.statLabel}>Total Students</Text>
@@ -223,7 +249,7 @@ export default function SuperAdminScreen() {
         <GlassSectionHeader
           title="Campus Management"
           action={
-            <GlassButton variant="primary" size="sm" leftIcon={<Ionicons name="add" size={16} color={Glass.bg} />} onPress={() => handleOpenAddModal()}>
+            <GlassButton variant="primary" size="sm" leftIcon={<Ionicons name="add" size={16} color={glass.bg} />} onPress={() => handleOpenAddModal()}>
               Add Admin
             </GlassButton>
           }
@@ -237,7 +263,7 @@ export default function SuperAdminScreen() {
                 <GlassBadge variant="purple" size="sm">{college.shortName}</GlassBadge>
               </View>
               <Text style={styles.campusLocation}>
-                <Ionicons name="location-outline" size={12} color={Glass.purple} style={{ marginRight: 4 }} />
+                <Ionicons name="location-outline" size={12} color={glass.purple} style={{ marginRight: 4 }} />
                 {college.city}, {college.state}
               </Text>
               <Text style={styles.campusDomain}>{college.domain}</Text>
@@ -290,12 +316,12 @@ export default function SuperAdminScreen() {
 
         {loading ? (
           <GlassCard variant="default" style={styles.loadingCard}>
-            <ActivityIndicator color={Glass.purple} size="large" />
+            <ActivityIndicator color={glass.purple} size="large" />
           </GlassCard>
         ) : filteredAdmins.length === 0 ? (
           <GlassCard variant="default" style={styles.emptyCard}>
             <Text style={styles.emptyText}>No College Admins found.</Text>
-            <GlassButton variant="primary" size="md" onPress={() => handleOpenAddModal()} style={{ marginTop: Glass.space.md }}>
+            <GlassButton variant="primary" size="md" onPress={() => handleOpenAddModal()} style={{ marginTop: glass.space.md }}>
               Create First Admin
             </GlassButton>
           </GlassCard>
@@ -325,7 +351,7 @@ export default function SuperAdminScreen() {
                   style={styles.adminDeleteBtn}
                   onPress={() => handleDeleteAdmin(admin)}
                 >
-                  <Ionicons name="trash-outline" size={20} color={Glass.danger} />
+                  <Ionicons name="trash-outline" size={20} color={glass.danger} />
                 </Pressable>
               </GlassCard>
             ))}
@@ -370,7 +396,7 @@ export default function SuperAdminScreen() {
             secureTextEntry={!showPassword}
             rightElement={
               <Pressable onPress={() => setShowPassword(!showPassword)}>
-                <Ionicons name={showPassword ? 'eye-off-outline' : 'eye-outline'} size={18} color={Glass.textMuted} />
+                <Ionicons name={showPassword ? 'eye-off-outline' : 'eye-outline'} size={18} color={glass.textMuted} />
               </Pressable>
             }
           />
@@ -391,7 +417,7 @@ export default function SuperAdminScreen() {
                 value={colleges.find((c) => c.id === newAdminCollegeId)?.name || 'Select College'}
                 editable={false}
               />
-              <Ionicons name="chevron-down" size={18} color={Glass.textMuted} />
+              <Ionicons name="chevron-down" size={18} color={glass.textMuted} />
             </View>
           </View>
 
@@ -400,7 +426,7 @@ export default function SuperAdminScreen() {
               Cancel
             </GlassButton>
             <GlassButton variant="primary" size="md" onPress={handleCreateAdmin} disabled={submitting} style={{ flex: 1 }}>
-              {submitting ? <ActivityIndicator color={Glass.bg} size="small" /> : 'Create Admin ID'}
+              {submitting ? <ActivityIndicator color={glass.bg} size="small" /> : 'Create Admin ID'}
             </GlassButton>
           </View>
         </View>
@@ -409,266 +435,266 @@ export default function SuperAdminScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const createStyles = (glass: GlassTheme) => StyleSheet.create({
   safeContainer: {
     flex: 1,
-    backgroundColor: Glass.bg,
+    backgroundColor: glass.bg,
   },
   header: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    paddingHorizontal: Glass.space.md,
+    paddingHorizontal: glass.space.md,
     paddingTop: 50,
-    paddingBottom: Glass.space.md,
-    marginBottom: Glass.space.md,
+    paddingBottom: glass.space.md,
+    marginBottom: glass.space.md,
   },
   headerLeft: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: Glass.space.md,
+    gap: glass.space.md,
   },
   badge: {
     width: 44,
     height: 44,
-    borderRadius: Glass.radius.md,
-    backgroundColor: Glass.purpleBright,
+    borderRadius: glass.radius.md,
+    backgroundColor: glass.purpleBright,
     alignItems: 'center',
     justifyContent: 'center',
   },
   adminNameRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: Glass.space.sm,
+    gap: glass.space.sm,
     flexWrap: 'wrap',
   },
   headerTitle: {
-    fontSize: Glass.fontSize.sm,
-    fontWeight: Glass.fontWeight.extrabold,
-    color: Glass.purple,
+    fontSize: glass.fontSize.sm,
+    fontWeight: glass.fontWeight.extrabold,
+    color: glass.purple,
     letterSpacing: 1,
   },
   headerSub: {
-    fontSize: Glass.fontSize.md,
-    color: Glass.textSub,
+    fontSize: glass.fontSize.md,
+    color: glass.textSub,
     marginTop: 1,
-    fontWeight: Glass.fontWeight.medium,
+    fontWeight: glass.fontWeight.medium,
   },
   headerRight: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: Glass.space.sm,
+    gap: glass.space.sm,
   },
   container: {
     flex: 1,
   },
   contentContainer: {
-    paddingHorizontal: Glass.space.md,
-    paddingBottom: Glass.space.xl,
-    maxWidth: Glass.maxContentWidth,
+    paddingHorizontal: glass.space.md,
+    paddingBottom: glass.space.xl,
+    maxWidth: glass.maxContentWidth,
     alignSelf: 'center',
     width: '100%',
   },
   statsRow: {
     flexDirection: 'row',
     justifyContent: 'space-between',
-    gap: Glass.space.md,
-    marginBottom: Glass.space.xl,
+    gap: glass.space.md,
+    marginBottom: glass.space.xl,
   },
   statBox: {
     flex: 1,
-    padding: Glass.space.md,
+    padding: glass.space.md,
     alignItems: 'center',
-    borderRadius: Glass.radius.lg,
+    borderRadius: glass.radius.lg,
   },
   statValue: {
-    fontSize: Glass.fontSize.xxl,
-    fontWeight: Glass.fontWeight.black,
-    color: Glass.text,
+    fontSize: glass.fontSize.xxl,
+    fontWeight: glass.fontWeight.black,
+    color: glass.text,
   },
   statLabel: {
-    fontSize: Glass.fontSize.xs,
-    fontWeight: Glass.fontWeight.semibold,
-    color: Glass.textMuted,
-    marginTop: Glass.space.xs,
+    fontSize: glass.fontSize.xs,
+    fontWeight: glass.fontWeight.semibold,
+    color: glass.textMuted,
+    marginTop: glass.space.xs,
     letterSpacing: 0.5,
     textTransform: 'uppercase',
   },
   campusGrid: {
-    gap: Glass.space.md,
-    marginBottom: Glass.space.xl,
+    gap: glass.space.md,
+    marginBottom: glass.space.xl,
   },
   campusCard: {
-    padding: Glass.space.md,
+    padding: glass.space.md,
   },
   campusCardTop: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    marginBottom: Glass.space.xs,
+    marginBottom: glass.space.xs,
   },
   campusName: {
-    fontSize: Glass.fontSize.md,
-    fontWeight: Glass.fontWeight.extrabold,
-    color: Glass.text,
+    fontSize: glass.fontSize.md,
+    fontWeight: glass.fontWeight.extrabold,
+    color: glass.text,
   },
   campusLocation: {
-    fontSize: Glass.fontSize.sm,
-    color: Glass.textMuted,
-    marginBottom: Glass.space.xs,
+    fontSize: glass.fontSize.sm,
+    color: glass.textMuted,
+    marginBottom: glass.space.xs,
     flexDirection: 'row',
     alignItems: 'center',
   },
   campusDomain: {
-    fontSize: Glass.fontSize.xs,
-    color: Glass.textDim,
-    marginBottom: Glass.space.md,
+    fontSize: glass.fontSize.xs,
+    color: glass.textDim,
+    marginBottom: glass.space.md,
     fontFamily: 'monospace',
   },
   campusStats: {
     flexDirection: 'row',
     justifyContent: 'space-around',
-    marginBottom: Glass.space.md,
-    paddingVertical: Glass.space.md,
+    marginBottom: glass.space.md,
+    paddingVertical: glass.space.md,
     borderTopWidth: 1,
     borderBottomWidth: 1,
-    borderColor: Glass.border,
+    borderColor: glass.border,
   },
   campusStat: {
     alignItems: 'center',
   },
   campusStatValue: {
-    fontSize: Glass.fontSize.lg,
-    fontWeight: Glass.fontWeight.black,
-    color: Glass.text,
+    fontSize: glass.fontSize.lg,
+    fontWeight: glass.fontWeight.black,
+    color: glass.text,
   },
   campusStatLabel: {
-    fontSize: Glass.fontSize.xs,
-    color: Glass.textMuted,
-    fontWeight: Glass.fontWeight.semibold,
-    marginTop: Glass.space.xs,
+    fontSize: glass.fontSize.xs,
+    color: glass.textMuted,
+    fontWeight: glass.fontWeight.semibold,
+    marginTop: glass.space.xs,
   },
   campusActions: {
     flexDirection: 'row',
-    gap: Glass.space.sm,
+    gap: glass.space.sm,
   },
   adminList: {
-    gap: Glass.space.md,
-    marginBottom: Glass.space.xl,
+    gap: glass.space.md,
+    marginBottom: glass.space.xl,
   },
   adminCard: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    padding: Glass.space.md,
+    padding: glass.space.md,
   },
   adminInfo: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: Glass.space.md,
+    gap: glass.space.md,
     flex: 1,
   },
   adminAvatar: {
     width: 44,
     height: 44,
-    borderRadius: Glass.radius.circle,
-    backgroundColor: Glass.purpleDim,
+    borderRadius: glass.radius.circle,
+    backgroundColor: glass.purpleDim,
     alignItems: 'center',
     justifyContent: 'center',
   },
   adminAvatarText: {
-    fontSize: Glass.fontSize.lg,
-    fontWeight: Glass.fontWeight.black,
-    color: Glass.purple,
+    fontSize: glass.fontSize.lg,
+    fontWeight: glass.fontWeight.black,
+    color: glass.purple,
   },
   adminName: {
-    fontSize: Glass.fontSize.md,
-    fontWeight: Glass.fontWeight.extrabold,
-    color: Glass.text,
+    fontSize: glass.fontSize.md,
+    fontWeight: glass.fontWeight.extrabold,
+    color: glass.text,
   },
   adminEmail: {
-    fontSize: Glass.fontSize.sm,
-    color: Glass.textMuted,
-    marginTop: Glass.space.xs,
+    fontSize: glass.fontSize.sm,
+    color: glass.textMuted,
+    marginTop: glass.space.xs,
   },
   adminDesignation: {
-    fontSize: Glass.fontSize.xs,
-    color: Glass.purple,
-    fontWeight: Glass.fontWeight.semibold,
-    marginTop: Glass.space.xs,
+    fontSize: glass.fontSize.xs,
+    color: glass.purple,
+    fontWeight: glass.fontWeight.semibold,
+    marginTop: glass.space.xs,
   },
   adminMetaRow: {
     flexDirection: 'row',
-    gap: Glass.space.xs,
-    marginTop: Glass.space.sm,
+    gap: glass.space.xs,
+    marginTop: glass.space.sm,
   },
   adminDeleteBtn: {
-    padding: Glass.space.xs,
+    padding: glass.space.xs,
   },
   loadingCard: {
     alignItems: 'center',
-    paddingVertical: Glass.space.xl,
+    paddingVertical: glass.space.xl,
   },
   emptyCard: {
     alignItems: 'center',
-    paddingVertical: Glass.space.xl,
+    paddingVertical: glass.space.xl,
   },
   emptyText: {
-    color: Glass.textMuted,
-    marginBottom: Glass.space.md,
+    color: glass.textMuted,
+    marginBottom: glass.space.md,
   },
   modalContent: {
-    padding: Glass.space.md,
-    gap: Glass.space.md,
+    padding: glass.space.md,
+    gap: glass.space.md,
   },
   modalTitle: {
-    fontSize: Glass.fontSize.xl,
-    fontWeight: Glass.fontWeight.extrabold,
-    color: Glass.text,
+    fontSize: glass.fontSize.xl,
+    fontWeight: glass.fontWeight.extrabold,
+    color: glass.text,
     textAlign: 'center',
   },
   modalSub: {
-    fontSize: Glass.fontSize.md,
-    color: Glass.textMuted,
+    fontSize: glass.fontSize.md,
+    color: glass.textMuted,
     textAlign: 'center',
-    marginBottom: Glass.space.md,
+    marginBottom: glass.space.md,
   },
   modalField: {
-    marginBottom: Glass.space.sm,
+    marginBottom: glass.space.sm,
   },
   modalLabel: {
-    fontSize: Glass.fontSize.xs,
-    fontWeight: Glass.fontWeight.extrabold,
-    color: Glass.textMuted,
+    fontSize: glass.fontSize.xs,
+    fontWeight: glass.fontWeight.extrabold,
+    color: glass.textMuted,
     letterSpacing: 0.5,
     textTransform: 'uppercase',
-    marginBottom: Glass.space.xs,
+    marginBottom: glass.space.xs,
   },
   modalSelect: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    backgroundColor: Glass.bgInput,
-    borderRadius: Glass.radius.md,
+    backgroundColor: glass.bgInput,
+    borderRadius: glass.radius.md,
     borderWidth: 1,
-    borderColor: Glass.border,
-    paddingHorizontal: Glass.space.md,
-    paddingVertical: Glass.space.sm,
+    borderColor: glass.border,
+    paddingHorizontal: glass.space.md,
+    paddingVertical: glass.space.sm,
   },
   modalSelectText: {
-    color: Glass.text,
-    fontSize: Glass.fontSize.md,
+    color: glass.text,
+    fontSize: glass.fontSize.md,
   },
   modalActions: {
     flexDirection: 'row',
-    gap: Glass.space.md,
-    marginTop: Glass.space.md,
+    gap: glass.space.md,
+    marginTop: glass.space.md,
   },
   footerText: {
     textAlign: 'center',
-    color: Glass.textDim,
-    fontSize: Glass.fontSize.sm,
-    fontWeight: Glass.fontWeight.medium,
-    marginTop: Glass.space.xl,
+    color: glass.textDim,
+    fontSize: glass.fontSize.sm,
+    fontWeight: glass.fontWeight.medium,
+    marginTop: glass.space.xl,
   },
 });

@@ -138,7 +138,7 @@ export function GlassButton({
       {isPrimary && (
         <>
           <LinearGradient
-            colors={gradients.brand as unknown as string[]}
+            colors={gradients.brand as any}
             style={StyleSheet.absoluteFill}
           />
           {/* Travelling specular highlight */}

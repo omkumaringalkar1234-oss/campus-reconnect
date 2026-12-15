@@ -1,6 +1,6 @@
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
-import React, { useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import {
   Modal,
   Platform,
@@ -9,6 +9,7 @@ import {
   StyleSheet,
   Switch,
   Text,
+  TextInput,
   View,
 } from 'react-native';
 
@@ -20,19 +21,37 @@ import {
   GlassSectionHeader,
   GlassView,
 } from '@/components/ui/glass-components';
-import { Glass } from '@/constants/glass-theme';
+import { GlassTheme } from '@/constants/glass-theme';
 import { useAuth } from '@/context/auth-context';
 import { useAppTheme } from '@/context/theme-context';
+import { formatCleanDisplayName } from '@/services/data-service';
 
 export default function ProfileScreen() {
   const router = useRouter();
-  const { profile, college, logout, switchDemoRole } = useAuth();
+  const { profile, college, user, logout, switchDemoRole, updateDisplayName } = useAuth();
   const { glass, isDark, toggleTheme } = useAppTheme();
+  const styles = useMemo(() => createStyles(glass), [glass]);
+  const cleanName = formatCleanDisplayName(profile?.name, profile?.email, user?.displayName);
 
   // Modals state
   const [showCampusModal, setShowCampusModal] = useState(false);
   const [showAccessModal, setShowAccessModal] = useState(false);
   const [showRoleModal, setShowRoleModal] = useState(false);
+  const [showEditNameModal, setShowEditNameModal] = useState(false);
+  const [nameInput, setNameInput] = useState('');
+  const [savingName, setSavingName] = useState(false);
+
+  const handleSaveName = async () => {
+    const trimmed = nameInput.trim();
+    if (!trimmed) return;
+    setSavingName(true);
+    try {
+      await updateDisplayName(trimmed);
+      setShowEditNameModal(false);
+    } finally {
+      setSavingName(false);
+    }
+  };
 
   const handleSignOut = async () => {
     await logout();
@@ -58,19 +77,26 @@ export default function ProfileScreen() {
         {/* TOP PROFILE CARD */}
         <GlassCard variant="hero" style={styles.profileCard}>
           <GlassAvatar
-            initials={profile?.name?.charAt(0).toUpperCase() || 'S'}
+            initials={cleanName.charAt(0).toUpperCase() || 'S'}
             size="xl"
             ringColor={glass.purple}
           />
 
-          <Text style={styles.studentName}>
-            {profile?.name || 'Student'}
-          </Text>
-          <Text style={styles.studentEmail}>
-            {profile?.email || ''}
-          </Text>
+          <View style={styles.nameRow}>
+            <Text style={styles.studentName}>{cleanName}</Text>
+            <Pressable
+              accessibilityLabel="Edit display name"
+              onPress={() => {
+                setNameInput(cleanName);
+                setShowEditNameModal(true);
+              }}
+              style={[styles.editNameBtn, { backgroundColor: glass.purpleDim, borderColor: glass.borderPurple }]}
+            >
+              <Ionicons name="pencil" size={13} color={glass.purple} />
+            </Pressable>
+          </View>
 
-          <GlassBadge variant="purple" size="md">
+          <GlassBadge variant="purple" size="md" style={{ marginTop: glass.space.sm }}>
             {profile?.role === 'student' ? 'Student' : profile?.role?.toUpperCase()}
           </GlassBadge>
         </GlassCard>
@@ -135,8 +161,8 @@ export default function ProfileScreen() {
             <Switch
               value={!isDark}
               onValueChange={toggleTheme}
-              trackColor={{ false: Glass.border, true: glass.purple }}
-              thumbColor={glass.text}
+              trackColor={{ false: isDark ? 'rgba(255,255,255,0.22)' : '#CBD5E1', true: glass.purpleBright }}
+              thumbColor="#FFFFFF"
             />
           </View>
         </GlassCard>
@@ -165,7 +191,7 @@ export default function ProfileScreen() {
         <GlassButton
           variant="danger"
           size="lg"
-          leftIcon={<Ionicons name="log-out-outline" size={20} color={glass.text} />}
+          leftIcon={<Ionicons name="log-out-outline" size={20} color="#FFFFFF" />}
           onPress={handleSignOut}
           style={styles.signOutBtn}
         >
@@ -261,7 +287,7 @@ export default function ProfileScreen() {
 
             <View style={styles.infoRow}>
               <Text style={styles.infoLabel}>Student Name</Text>
-              <Text style={styles.infoValue}>{profile?.name || 'Student'}</Text>
+              <Text style={styles.infoValue}>{cleanName}</Text>
             </View>
             <View style={styles.infoRow}>
               <Text style={styles.infoLabel}>PRN / Student ID</Text>
@@ -410,63 +436,139 @@ export default function ProfileScreen() {
           </GlassCard>
         </View>
       </Modal>
+
+      {/* ─── EDIT DISPLAY NAME MODAL ─────────────────────────────────────────── */}
+      <Modal
+        visible={showEditNameModal}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setShowEditNameModal(false)}
+      >
+        <View style={styles.modalOverlay}>
+          <GlassCard variant="elevated" style={styles.modalCard}>
+            <View style={styles.modalHeader}>
+              <View style={[styles.modalIconRing, { backgroundColor: glass.purpleDim }]}>
+                <Ionicons name="person" size={22} color={glass.purple} />
+              </View>
+              <View style={{ flex: 1 }}>
+                <Text style={styles.modalTitle}>Update Your Name</Text>
+                <Text style={styles.modalSub}>Shown on Home and Profile across Campus Connect</Text>
+              </View>
+              <Pressable onPress={() => setShowEditNameModal(false)} style={styles.closeBtn}>
+                <Ionicons name="close" size={22} color={glass.textMuted} />
+              </Pressable>
+            </View>
+
+            <TextInput
+              value={nameInput}
+              onChangeText={setNameInput}
+              placeholder="Enter your full name"
+              placeholderTextColor={glass.textDim}
+              autoFocus
+              style={{
+                backgroundColor: glass.bgInput,
+                borderWidth: 1,
+                borderColor: glass.borderPurple,
+                borderRadius: glass.radius.md,
+                paddingHorizontal: 14,
+                paddingVertical: 12,
+                color: glass.text,
+                fontSize: glass.fontSize.md,
+                marginBottom: glass.space.lg,
+              }}
+            />
+
+            <View style={{ gap: 10 }}>
+              <GlassButton
+                variant="primary"
+                size="md"
+                onPress={handleSaveName}
+                disabled={savingName || !nameInput.trim()}
+              >
+                {savingName ? 'Saving...' : 'Save Name'}
+              </GlassButton>
+              <GlassButton
+                variant="ghost"
+                size="md"
+                onPress={() => setShowEditNameModal(false)}
+              >
+                Cancel
+              </GlassButton>
+            </View>
+          </GlassCard>
+        </View>
+      </Modal>
     </View>
   );
 }
 
-const styles = StyleSheet.create({
+const createStyles = (glass: GlassTheme) => StyleSheet.create({
   safeContainer: {
     flex: 1,
-    backgroundColor: Glass.bg,
+    backgroundColor: glass.bg,
   },
   container: {
     flex: 1,
   },
   contentContainer: {
-    paddingHorizontal: Glass.space.md,
+    paddingHorizontal: glass.space.md,
     paddingTop: 54,
-    paddingBottom: Glass.space.xl,
-    maxWidth: Glass.maxContentWidth,
+    paddingBottom: glass.space.xl,
+    maxWidth: glass.maxContentWidth,
     alignSelf: 'center',
     width: '100%',
   },
   profileCard: {
     alignItems: 'center',
-    paddingVertical: Glass.space.xl,
-    paddingHorizontal: Glass.space.xl,
-    marginBottom: Glass.space.xl,
+    paddingVertical: glass.space.xl,
+    paddingHorizontal: glass.space.xl,
+    marginBottom: glass.space.xl,
+  },
+  nameRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 8,
+    marginTop: glass.space.md,
+    marginBottom: glass.space.xs,
   },
   studentName: {
-    fontSize: Glass.fontSize.xl,
-    fontWeight: Glass.fontWeight.extrabold,
-    color: Glass.text,
-    marginTop: Glass.space.md,
-    marginBottom: Glass.space.xs,
+    fontSize: glass.fontSize.xl,
+    fontWeight: glass.fontWeight.extrabold,
+    color: glass.text,
+  },
+  editNameBtn: {
+    width: 26,
+    height: 26,
+    borderRadius: 13,
+    borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   studentEmail: {
-    fontSize: Glass.fontSize.md,
-    color: Glass.textMuted,
-    marginBottom: Glass.space.lg,
+    fontSize: glass.fontSize.md,
+    color: glass.textMuted,
+    marginBottom: glass.space.lg,
   },
   settingsGroup: {
-    marginBottom: Glass.space.xl,
-    paddingHorizontal: Glass.space.md,
+    marginBottom: glass.space.xl,
+    paddingHorizontal: glass.space.md,
   },
   settingItem: {
     flexDirection: 'row',
     alignItems: 'center',
-    paddingVertical: Glass.space.md,
-    gap: Glass.space.md,
-    borderRadius: Glass.radius.md,
+    paddingVertical: glass.space.md,
+    gap: glass.space.md,
+    borderRadius: glass.radius.md,
   },
   settingItemPressed: {
     opacity: 0.7,
-    backgroundColor: 'rgba(255,255,255,0.04)',
+    backgroundColor: glass.bgLayer,
   },
   settingIconBox: {
     width: 44,
     height: 44,
-    borderRadius: Glass.radius.md,
+    borderRadius: glass.radius.md,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -474,34 +576,34 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   settingTitle: {
-    fontSize: Glass.fontSize.md,
-    fontWeight: Glass.fontWeight.extrabold,
-    color: Glass.text,
+    fontSize: glass.fontSize.md,
+    fontWeight: glass.fontWeight.extrabold,
+    color: glass.text,
   },
   settingValue: {
-    fontSize: Glass.fontSize.sm,
-    color: Glass.textMuted,
-    marginTop: Glass.space.xs,
-    fontWeight: Glass.fontWeight.medium,
+    fontSize: glass.fontSize.sm,
+    color: glass.textMuted,
+    marginTop: glass.space.xs,
+    fontWeight: glass.fontWeight.medium,
   },
   divider: {
     height: 1,
-    backgroundColor: 'rgba(255,255,255,0.08)',
+    backgroundColor: glass.border,
     marginVertical: 2,
   },
   signOutBtn: {
-    marginBottom: Glass.space.lg,
+    marginBottom: glass.space.lg,
   },
   footerText: {
     textAlign: 'center',
-    color: Glass.textDim,
-    fontSize: Glass.fontSize.sm,
-    fontWeight: Glass.fontWeight.medium,
+    color: glass.textDim,
+    fontSize: glass.fontSize.sm,
+    fontWeight: glass.fontWeight.medium,
   },
   // Modal styles
   modalOverlay: {
     flex: 1,
-    backgroundColor: 'rgba(0,0,0,0.75)',
+    backgroundColor: glass.bgModal,
     justifyContent: 'center',
     alignItems: 'center',
     padding: 20,
@@ -528,11 +630,11 @@ const styles = StyleSheet.create({
   modalTitle: {
     fontSize: 18,
     fontWeight: '800',
-    color: '#fff',
+    color: glass.text,
   },
   modalSub: {
     fontSize: 12,
-    color: 'rgba(255,255,255,0.6)',
+    color: glass.textMuted,
     marginTop: 2,
   },
   closeBtn: {
@@ -544,16 +646,16 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     paddingVertical: 10,
     borderBottomWidth: 1,
-    borderBottomColor: 'rgba(255,255,255,0.06)',
+    borderBottomColor: glass.borderSubtle,
   },
   infoLabel: {
     fontSize: 13,
-    color: 'rgba(255,255,255,0.6)',
+    color: glass.textMuted,
     fontWeight: '500',
   },
   infoValue: {
     fontSize: 13,
-    color: '#fff',
+    color: glass.text,
     fontWeight: '700',
   },
   // Role switcher options
@@ -563,9 +665,9 @@ const styles = StyleSheet.create({
     gap: 14,
     padding: 14,
     borderRadius: 14,
-    backgroundColor: 'rgba(255,255,255,0.04)',
+    backgroundColor: glass.bgLayer,
     borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.08)',
+    borderColor: glass.border,
     marginBottom: 10,
   },
   roleOptionIcon: {
@@ -578,11 +680,11 @@ const styles = StyleSheet.create({
   roleOptionTitle: {
     fontSize: 14,
     fontWeight: '700',
-    color: '#fff',
+    color: glass.text,
   },
   roleOptionSub: {
     fontSize: 12,
-    color: 'rgba(255,255,255,0.5)',
+    color: glass.textMuted,
     marginTop: 2,
   },
 });

@@ -19,6 +19,7 @@ import {
   parseProfileFromUser,
   registerCloudIdentity,
   encodeProfileMetadata,
+  formatCleanDisplayName,
 } from '@/services/data-service';
 import { DEMO_PROFILES, SEED_COLLEGES, SUPER_ADMIN_ACCOUNT } from '@/services/seed-data';
 import { UserProfile, College, UserRole } from '@/types';
@@ -42,6 +43,7 @@ interface AuthContextType {
   logout: () => Promise<void>;
   switchDemoRole: (emailOrRole: string) => Promise<void>;
   refreshProfile: () => Promise<void>;
+  updateDisplayName: (newName: string) => Promise<void>;
 }
 
 const AuthContext = createContext<AuthContextType>({} as AuthContextType);
@@ -53,17 +55,31 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [loading, setLoading] = useState<boolean>(true);
 
   // Load college and profile
-  const syncProfileAndCollege = async (userProfile: UserProfile) => {
-    setProfile(userProfile);
-    if (userProfile.collegeId && userProfile.collegeId !== 'all') {
-      const col = await DataService.getCollege(userProfile.collegeId);
+  const syncProfileAndCollege = async (userProfile: UserProfile, fbDisplayName?: string | null) => {
+    const cleanName = formatCleanDisplayName(
+      userProfile.name,
+      userProfile.email,
+      fbDisplayName ?? auth.currentUser?.displayName
+    );
+    const normalizedProfile =
+      cleanName && cleanName !== userProfile.name
+        ? { ...userProfile, name: cleanName }
+        : userProfile;
+
+    if (normalizedProfile !== userProfile) {
+      DataService.saveUserProfile(normalizedProfile).catch(() => {});
+    }
+
+    setProfile(normalizedProfile);
+    if (normalizedProfile.collegeId && normalizedProfile.collegeId !== 'all') {
+      const col = await DataService.getCollege(normalizedProfile.collegeId);
       setCollege(col);
     } else {
       setCollege(SEED_COLLEGES[0]);
     }
 
     try {
-      const raw = JSON.stringify(userProfile);
+      const raw = JSON.stringify(normalizedProfile);
       if (Platform.OS === 'web' && typeof window !== 'undefined' && window.localStorage) {
         window.localStorage.setItem('cc_active_profile', raw);
       } else if (Platform.OS !== 'web') {
@@ -88,7 +104,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
             await DataService.saveUserProfile(p);
           }
           if (p) {
-            await syncProfileAndCollege(p);
+            await syncProfileAndCollege(p, fbUser.displayName);
           }
         } else {
           // No Firebase session — try to restore from local storage for offline/demo use
@@ -161,30 +177,48 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
             await DataService.saveUserProfile(p);
           }
           if (p) {
-            await syncProfileAndCollege(p);
+            await syncProfileAndCollege(p, res.user.displayName);
           }
           return;
         } catch (directErr: any) {
+          // If direct Firebase Auth failed with invalid credential, throw friendly message
+          if (directErr.code === 'auth/invalid-credential' || directErr.code === 'auth/wrong-password' || directErr.code === 'auth/user-not-found') {
+            throw new Error('Invalid email or password. Please verify your credentials.');
+          }
           throw directErr;
         }
       }
 
       // 3. Authenticate non-email identifier (Registration ID, username, or phone) via canonical alias
-      const candidateAlias = toCanonicalAlias(cleanId);
-      try {
-        const res = await signInWithEmailAndPassword(auth, candidateAlias, cleanPass);
-        setUser(res.user);
-        let p = await DataService.getUserProfile(res.user.uid, res.user.email || candidateAlias);
-        if (!p) {
-          p = parseProfileFromUser(res.user, candidateAlias);
-          await DataService.saveUserProfile(p);
+      const candidateAliases = [
+        toCanonicalAlias(cleanId),
+        `${cleanId}@jspm.edu`,
+        `${cleanId.replace(/[^a-z0-9]/g, '')}@canteen.campus`,
+      ];
+      let authSuccess = false;
+      let lastError: any = null;
+
+      for (const alias of candidateAliases) {
+        try {
+          const res = await signInWithEmailAndPassword(auth, alias, cleanPass);
+          setUser(res.user);
+          let p = await DataService.getUserProfile(res.user.uid, res.user.email || alias);
+          if (!p) {
+            p = parseProfileFromUser(res.user, alias);
+            await DataService.saveUserProfile(p);
+          }
+          if (p) {
+            await syncProfileAndCollege(p, res.user.displayName);
+          }
+          authSuccess = true;
+          return;
+        } catch (fbErr: any) {
+          lastError = fbErr;
         }
-        if (p) {
-          await syncProfileAndCollege(p);
-        }
-        return;
-      } catch (fbErr: any) {
-        throw fbErr;
+      }
+
+      if (!authSuccess) {
+        throw new Error('Invalid credentials. Please check your username/ID and password.');
       }
     } finally {
       setLoading(false);
@@ -231,9 +265,11 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           } else {
             p = {
               uid: res.user.uid,
-              name:
-                res.user.displayName ||
-                (res.user.email ? res.user.email.split('@')[0] : 'Campus Student'),
+              name: formatCleanDisplayName(
+                res.user.displayName,
+                res.user.email,
+                res.user.displayName
+              ),
               email: res.user.email || '',
               role: 'student',
               collegeId: SEED_COLLEGES[0].id,
@@ -244,7 +280,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           }
           await DataService.saveUserProfile(p);
         }
-        await syncProfileAndCollege(p);
+        await syncProfileAndCollege(p, res.user.displayName);
       }
     } finally {
       setLoading(false);
@@ -358,6 +394,20 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     }
   };
 
+  const updateDisplayName = async (newName: string) => {
+    const clean = newName.trim();
+    if (!clean || !profile) return;
+    const updatedProfile: UserProfile = { ...profile, name: clean };
+    if (auth.currentUser) {
+      try {
+        const { photoURL } = encodeProfileMetadata(updatedProfile);
+        await updateProfile(auth.currentUser, { displayName: clean, photoURL });
+      } catch {}
+    }
+    await DataService.saveUserProfile(updatedProfile);
+    await syncProfileAndCollege(updatedProfile, clean);
+  };
+
   return (
     <AuthContext.Provider
       value={{
@@ -372,6 +422,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         logout,
         switchDemoRole,
         refreshProfile,
+        updateDisplayName,
       }}>
       {children}
     </AuthContext.Provider>

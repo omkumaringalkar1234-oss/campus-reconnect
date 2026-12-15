@@ -1,5 +1,5 @@
 import { Ionicons } from '@expo/vector-icons';
-import React, { useState } from 'react';
+import { useMemo, useState } from 'react';
 import {
   Modal,
   Pressable,
@@ -10,11 +10,11 @@ import {
   View,
 } from 'react-native';
 
-import { Glass } from '@/constants/glass-theme';
+import { GlassTheme } from '@/constants/glass-theme';
+import { useAppTheme } from '@/context/theme-context';
 import {
   CAMPUS_CONTACTS,
-  CampusContactItem,
-  handleContactAction,
+  handleContactAction
 } from '@/services/contacts-data';
 
 interface CampusContactsModalProps {
@@ -23,6 +23,8 @@ interface CampusContactsModalProps {
 }
 
 export function CampusContactsModal({ visible, onClose }: CampusContactsModalProps) {
+  const { glass } = useAppTheme();
+  const styles = useMemo(() => createStyles(glass), [glass]);
   const [searchQuery, setSearchQuery] = useState('');
 
   const filteredCategories = CAMPUS_CONTACTS.map((cat) => {
@@ -45,29 +47,29 @@ export function CampusContactsModal({ visible, onClose }: CampusContactsModalPro
           <View style={styles.headerRow}>
             <View>
               <View style={styles.titleRow}>
-                <Ionicons name="call" size={22} color={Glass.purple} />
+                <Ionicons name="call" size={22} color={glass.purple} />
                 <Text style={styles.titleText}>Important Campus Contacts</Text>
               </View>
               <Text style={styles.subtitleText}>Emergency Helplines, Admission & TPO Directory</Text>
             </View>
             <Pressable onPress={onClose} style={styles.closeBtn}>
-              <Ionicons name="close" size={20} color={Glass.text} />
+              <Ionicons name="close" size={20} color={glass.text} />
             </Pressable>
           </View>
 
           {/* Search bar */}
           <View style={styles.searchBar}>
-            <Ionicons name="search" size={16} color={Glass.textMuted} />
+            <Ionicons name="search" size={16} color={glass.textMuted} />
             <TextInput
               style={styles.searchInput}
               placeholder="Search contacts, faculty or helplines..."
-              placeholderTextColor={Glass.textDim}
+              placeholderTextColor={glass.textDim}
               value={searchQuery}
               onChangeText={setSearchQuery}
             />
             {searchQuery.length > 0 && (
               <Pressable onPress={() => setSearchQuery('')}>
-                <Ionicons name="close-circle" size={16} color={Glass.textMuted} />
+                <Ionicons name="close-circle" size={16} color={glass.textMuted} />
               </Pressable>
             )}
           </View>
@@ -77,30 +79,30 @@ export function CampusContactsModal({ visible, onClose }: CampusContactsModalPro
             {filteredCategories.map((cat) => (
               <View key={cat.category} style={styles.categorySection}>
                 <View style={styles.categoryHeader}>
-                  <Ionicons name={cat.iconName as any} size={16} color={Glass.purpleBright} />
+                  <Ionicons name={cat.iconName as any} size={16} color={glass.purpleBright} />
                   <Text style={styles.categoryTitle}>{cat.category}</Text>
                 </View>
 
                 {cat.items.map((item) => {
                   let actionIcon = 'call-outline';
-                  let actionBg = 'rgba(74, 222, 128, 0.15)';
-                  let actionColor = '#4ADE80';
+                  let actionBg = 'rgba(22, 163, 74, 0.14)';
+                  let actionColor = glass.success;
                   let actionText = 'Call';
 
                   if (item.actionType === 'email') {
                     actionIcon = 'mail-outline';
-                    actionBg = 'rgba(196, 170, 255, 0.15)';
-                    actionColor = Glass.purpleBright;
+                    actionBg = glass.purpleDim;
+                    actionColor = glass.purpleBright;
                     actionText = 'Email';
                   } else if (item.actionType === 'whatsapp') {
                     actionIcon = 'logo-whatsapp';
-                    actionBg = 'rgba(37, 211, 102, 0.18)';
-                    actionColor = '#25D366';
+                    actionBg = 'rgba(37, 211, 102, 0.16)';
+                    actionColor = '#16A34A';
                     actionText = 'Chat';
                   } else if (item.actionType === 'map') {
                     actionIcon = 'map-outline';
-                    actionBg = 'rgba(255, 184, 75, 0.15)';
-                    actionColor = Glass.gold;
+                    actionBg = glass.goldDim;
+                    actionColor = glass.gold;
                     actionText = 'Maps';
                   }
 
@@ -133,18 +135,18 @@ export function CampusContactsModal({ visible, onClose }: CampusContactsModalPro
   );
 }
 
-const styles = StyleSheet.create({
+const createStyles = (glass: GlassTheme) => StyleSheet.create({
   backdrop: {
     flex: 1,
-    backgroundColor: 'rgba(0, 0, 0, 0.75)',
+    backgroundColor: glass.bgModal,
     justifyContent: 'flex-end',
   },
   sheetContainer: {
-    backgroundColor: '#0F0318',
+    backgroundColor: glass.bgElevated,
     borderTopLeftRadius: 28,
     borderTopRightRadius: 28,
     borderWidth: 1,
-    borderColor: 'rgba(196,170,255,0.25)',
+    borderColor: glass.borderPurple,
     maxHeight: '92%',
     minHeight: '75%',
     paddingTop: 18,
@@ -164,29 +166,29 @@ const styles = StyleSheet.create({
   titleText: {
     fontSize: 18,
     fontWeight: '700',
-    color: Glass.text,
+    color: glass.text,
     fontFamily: 'SpaceGrotesk_700Bold',
   },
   subtitleText: {
     fontSize: 11,
-    color: Glass.textMuted,
+    color: glass.textMuted,
     marginTop: 2,
   },
   closeBtn: {
     width: 36,
     height: 36,
     borderRadius: 18,
-    backgroundColor: 'rgba(255, 255, 255, 0.08)',
+    backgroundColor: glass.bgLayer,
     alignItems: 'center',
     justifyContent: 'center',
   },
   searchBar: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: 'rgba(255, 255, 255, 0.06)',
+    backgroundColor: glass.bgInput,
     borderRadius: 12,
     borderWidth: 1,
-    borderColor: Glass.border,
+    borderColor: glass.border,
     paddingHorizontal: 12,
     paddingVertical: 8,
     gap: 8,
@@ -194,7 +196,7 @@ const styles = StyleSheet.create({
   },
   searchInput: {
     flex: 1,
-    color: Glass.text,
+    color: glass.text,
     fontSize: 13,
   },
   listScroll: {
@@ -212,15 +214,15 @@ const styles = StyleSheet.create({
   categoryTitle: {
     fontSize: 13,
     fontWeight: '800',
-    color: Glass.purple,
+    color: glass.purple,
     letterSpacing: 0.5,
   },
   contactCard: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: 'rgba(255, 255, 255, 0.04)',
+    backgroundColor: glass.bgCard,
     borderWidth: 1,
-    borderColor: Glass.border,
+    borderColor: glass.border,
     borderRadius: 14,
     padding: 12,
     marginBottom: 8,
@@ -228,16 +230,16 @@ const styles = StyleSheet.create({
   contactName: {
     fontSize: 14,
     fontWeight: '700',
-    color: Glass.text,
+    color: glass.text,
   },
   contactNote: {
     fontSize: 11,
-    color: Glass.textMuted,
+    color: glass.textMuted,
     marginTop: 1,
   },
   contactValue: {
     fontSize: 12,
-    color: Glass.purple,
+    color: glass.purple,
     fontWeight: '600',
     marginTop: 3,
   },

@@ -95,7 +95,7 @@ function GlowSliderCard({
   label: string;
   selected: boolean;
   onPress: () => void;
-  size?: 'branch' | 'division' | 'batch';
+  size?: 'branch' | 'division' | 'batch' | 'md';
 }) {
   const scale = useRef(new Animated.Value(selected ? 1.15 : 0.92)).current;
   const glowOpacity = useRef(new Animated.Value(selected ? 1 : 0)).current;
@@ -124,6 +124,8 @@ function GlowSliderCard({
         return { width: 66, height: 92, fontSize: 32 };
       case 'batch':
         return { width: 88, height: 94, fontSize: 34 };
+      default:
+        return { width: 78, height: 96, fontSize: 18 };
     }
   };
 

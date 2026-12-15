@@ -15,7 +15,11 @@
  */
 
 import { Ionicons } from '@expo/vector-icons';
-import type { BottomTabBarProps } from 'expo-router';
+export type BottomTabBarProps = {
+  state: any;
+  descriptors: any;
+  navigation: any;
+};
 import { BlurView } from 'expo-blur';
 import { LinearGradient } from 'expo-linear-gradient';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
@@ -108,8 +112,8 @@ export function FloatingTabBar({ state, descriptors, navigation }: BottomTabBarP
         {/* Translucent tint + top sheen */}
         <LinearGradient
           colors={['rgba(24,32,74,0.72)', 'rgba(6,9,24,0.86)']}
-          startPoint={{ x: 0.2, y: 0 }}
-          endPoint={{ x: 0.8, y: 1 }}
+          start={{ x: 0.2, y: 0 }}
+          end={{ x: 0.8, y: 1 }}
           style={StyleSheet.absoluteFill}
         />
         <View style={styles.sheen} pointerEvents="none" />
@@ -121,8 +125,8 @@ export function FloatingTabBar({ state, descriptors, navigation }: BottomTabBarP
         >
           <LinearGradient
             colors={['rgba(255,255,255,0.20)', 'rgba(255,255,255,0.07)']}
-            startPoint={{ x: 0, y: 0 }}
-            endPoint={{ x: 0, y: 1 }}
+            start={{ x: 0, y: 0 }}
+            end={{ x: 0, y: 1 }}
             style={StyleSheet.absoluteFill}
           />
           <View style={styles.indicatorTop} pointerEvents="none" />
@@ -130,7 +134,7 @@ export function FloatingTabBar({ state, descriptors, navigation }: BottomTabBarP
 
         {/* Tabs */}
         <View style={styles.row}>
-          {state.routes.map((route, i) => {
+          {state.routes.map((route: any, i: number) => {
             const { options } = descriptors[route.key];
             const label =
               typeof options.tabBarLabel === 'string'

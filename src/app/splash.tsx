@@ -33,8 +33,8 @@ import { accent, colors, fontFamily, radii, spacing, withAlpha } from '@/theme';
 
 const { width: SCREEN_W } = Dimensions.get('window');
 
-/** How long the intro runs before it hands off. */
-const INTRO_MS = 2450;
+/** How long the intro runs before it hands off (fast for mobile & web). */
+const INTRO_MS = 1000;
 
 export type SplashProps = {
   /** Called once the intro completes (or is skipped). */
@@ -189,8 +189,8 @@ export function SplashScreen({ onFinish }: SplashProps) {
             <Animated.View style={[styles.ring, { width: logoSize * 1.5, height: logoSize * 1.5, borderRadius: logoSize }, ringAStyle]}>
               <LinearGradient
                 colors={['transparent', withAlpha(accent.cyan, 0.85), 'transparent']}
-                startPoint={{ x: 0, y: 0 }}
-                endPoint={{ x: 1, y: 1 }}
+                start={{ x: 0, y: 0 }}
+                end={{ x: 1, y: 1 }}
                 style={StyleSheet.absoluteFill}
               />
             </Animated.View>
@@ -204,8 +204,8 @@ export function SplashScreen({ onFinish }: SplashProps) {
             >
               <LinearGradient
                 colors={['transparent', withAlpha(accent.magenta, 0.7), 'transparent']}
-                startPoint={{ x: 1, y: 0 }}
-                endPoint={{ x: 0, y: 1 }}
+                start={{ x: 1, y: 0 }}
+                end={{ x: 0, y: 1 }}
                 style={StyleSheet.absoluteFill}
               />
             </Animated.View>
@@ -223,8 +223,8 @@ export function SplashScreen({ onFinish }: SplashProps) {
             <Animated.View style={[styles.monolith, { width: logoSize, height: logoSize }, monolithStyle]}>
               <LinearGradient
                 colors={['rgba(60,78,150,0.55)', 'rgba(18,24,58,0.72)', 'rgba(96,60,170,0.5)']}
-                startPoint={{ x: 0.1, y: 0 }}
-                endPoint={{ x: 0.9, y: 1 }}
+                start={{ x: 0.1, y: 0 }}
+                end={{ x: 0.9, y: 1 }}
                 style={StyleSheet.absoluteFill}
               />
 
@@ -239,8 +239,8 @@ export function SplashScreen({ onFinish }: SplashProps) {
               <Animated.View style={[styles.streak, streakStyle]} pointerEvents="none">
                 <LinearGradient
                   colors={['transparent', 'rgba(255,255,255,0.42)', 'transparent']}
-                  startPoint={{ x: 0, y: 0 }}
-                  endPoint={{ x: 1, y: 0 }}
+                  start={{ x: 0, y: 0 }}
+                  end={{ x: 1, y: 0 }}
                   style={styles.streakFill}
                 />
               </Animated.View>

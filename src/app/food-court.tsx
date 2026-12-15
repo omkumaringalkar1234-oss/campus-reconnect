@@ -1,6 +1,6 @@
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Modal,
   Pressable,
@@ -14,11 +14,12 @@ import {
   Image,
 } from 'react-native';
 
-import { CampusTheme } from '@/constants/theme';
+import { CampusTheme, DarkThemeColors, LightThemeColors } from '@/constants/theme';
 import { useAuth } from '@/context/auth-context';
+import { useAppTheme } from '@/context/theme-context';
 import { DataService } from '@/services/data-service';
 import { SoundService } from '@/services/sound-service';
-import { Order, OrderStatus, FoodItem, FoodCategory, FoodCourtPayoutConfig } from '@/types';
+import { Order, OrderStatus, FoodItem, FoodCategory } from '@/types';
 
 const PRESET_DISHES = [
   {
@@ -68,30 +69,12 @@ const PRESET_DISHES = [
 export default function FoodCourtScreen() {
   const router = useRouter();
   const { college, profile, logout } = useAuth();
+  const { isDark, toggleTheme } = useAppTheme();
+  const themeColors = useMemo(() => (isDark ? DarkThemeColors : LightThemeColors), [isDark]);
+  const styles = useMemo(() => createStyles(themeColors, isDark), [themeColors, isDark]);
 
-  // Mode: Live Orders vs Menu Management vs Bank & Payout
-  const [viewMode, setViewMode] = useState<'orders' | 'menu' | 'payout'>('orders');
-
-  // Food Court Bank & Payout Configuration State
-  const [payoutConfig, setPayoutConfig] = useState<FoodCourtPayoutConfig | null>(null);
-  const [showUpdateBankModal, setShowUpdateBankModal] = useState(false);
-  const [bankNameInput, setBankNameInput] = useState('');
-  const [accountHolderInput, setAccountHolderInput] = useState('');
-  const [accountNumberInput, setAccountNumberInput] = useState('');
-  const [confirmAccNumberInput, setConfirmAccNumberInput] = useState('');
-  const [ifscInput, setIfscInput] = useState('');
-  const [upiVpaInput, setUpiVpaInput] = useState('');
-  const [businessNameInput, setBusinessNameInput] = useState('');
-  const [gatewayProviderInput, setGatewayProviderInput] = useState<
-    'UPI_DIRECT' | 'RAZORPAY_ROUTE' | 'CASHFREE_SPLIT' | 'PHONEPE_PG'
-  >('UPI_DIRECT');
-  const [settlementScheduleInput, setSettlementScheduleInput] = useState<
-    'instant' | 'daily_t1' | 't_plus_1' | 't_plus_2'
-  >('instant');
-  const [savingBank, setSavingBank] = useState(false);
-  const [showAccountNumber, setShowAccountNumber] = useState(false);
-  const [bankUpdateToast, setBankUpdateToast] = useState<string | null>(null);
-  const [showStandeeModal, setShowStandeeModal] = useState(false);
+  // Mode: Live Orders vs Menu Management
+  const [viewMode, setViewMode] = useState<'orders' | 'menu'>('orders');
 
   // Orders State
   const [activeTab, setActiveTab] = useState<OrderStatus | 'all'>('placed');
@@ -147,10 +130,9 @@ export default function FoodCourtScreen() {
   const loadCanteenData = async () => {
     const activeCollegeId = college?.id || 'col_jspm_tathawade';
     try {
-      const [allOrds, allItems, config] = await Promise.all([
+      const [allOrds, allItems] = await Promise.all([
         DataService.getOrders(activeCollegeId),
         DataService.getFoodItems(activeCollegeId, undefined, true),
-        DataService.getPayoutConfig(myFoodCourtId),
       ]);
 
       // Filter orders to this stall's foodCourtId or stallNumber
@@ -212,7 +194,6 @@ export default function FoodCourtScreen() {
 
       setOrders(ords);
       setFoodItems(items);
-      setPayoutConfig(config);
     } catch (e) {
       console.error('Error loading canteen data:', e);
     }
@@ -417,93 +398,13 @@ export default function FoodCourtScreen() {
     await loadCanteenData();
   };
 
-  // Bank & Payout Handlers
-  const openUpdateBankModal = () => {
-    if (payoutConfig) {
-      setBankNameInput(payoutConfig.bankName);
-      setAccountHolderInput(payoutConfig.accountHolderName);
-      setAccountNumberInput(payoutConfig.accountNumber);
-      setConfirmAccNumberInput(payoutConfig.accountNumber);
-      setIfscInput(payoutConfig.ifscCode);
-      setUpiVpaInput(payoutConfig.upiVpa);
-      setBusinessNameInput(payoutConfig.businessName);
-      setGatewayProviderInput(payoutConfig.gatewayProvider);
-      setSettlementScheduleInput(payoutConfig.settlementSchedule);
-    } else {
-      setBankNameInput('HDFC Bank');
-      setAccountHolderInput('Suresh Patil');
-      setAccountNumberInput('50100492819283');
-      setConfirmAccNumberInput('50100492819283');
-      setIfscInput('HDFC0001234');
-      setUpiVpaInput('suresh.canteen@okhdfcbank');
-      setBusinessNameInput('JSPM Central Food Court');
-      setGatewayProviderInput('UPI_DIRECT');
-      setSettlementScheduleInput('instant');
-    }
-    setShowUpdateBankModal(true);
-  };
-
-  const handleSaveBankDetails = async () => {
-    if (
-      !accountNumberInput.trim() ||
-      !ifscInput.trim() ||
-      !upiVpaInput.trim() ||
-      !accountHolderInput.trim()
-    ) {
-      alert(
-        'Please fill in all mandatory bank fields: Account Number, IFSC, Account Holder Name, and Merchant UPI ID.'
-      );
-      return;
-    }
-    if (accountNumberInput.trim() !== confirmAccNumberInput.trim()) {
-      alert('Account numbers do not match. Please verify your account number.');
-      return;
-    }
-    if (ifscInput.trim().length < 8) {
-      alert('Please enter a valid IFSC code (e.g. HDFC0001234 or SBIN0002145).');
-      return;
-    }
-    if (!upiVpaInput.includes('@')) {
-      alert('Please enter a valid UPI ID containing @ (e.g. canteen@okhdfcbank).');
-      return;
-    }
-
-    setSavingBank(true);
-    try {
-      const updated = await DataService.updatePayoutConfig(
-        payoutConfig?.foodCourtId || 'fc_jspm_main',
-        {
-          bankName: bankNameInput.trim() || 'HDFC Bank',
-          accountHolderName: accountHolderInput.trim(),
-          accountNumber: accountNumberInput.trim(),
-          ifscCode: ifscInput.trim().toUpperCase(),
-          upiVpa: upiVpaInput.trim().toLowerCase(),
-          businessName: businessNameInput.trim() || 'JSPM Central Food Court',
-          gatewayProvider: gatewayProviderInput,
-          settlementSchedule: settlementScheduleInput,
-          verified: true,
-        }
-      );
-      setPayoutConfig(updated);
-      setShowUpdateBankModal(false);
-      setBankUpdateToast(
-        `Receiving bank updated to ${updated.bankName}! Incoming student payments will now deposit directly to this account.`
-      );
-      setTimeout(() => setBankUpdateToast(null), 6000);
-    } catch (err: any) {
-      alert(err?.message || 'Failed to update bank details');
-    } finally {
-      setSavingBank(false);
-    }
-  };
-
   return (
     <View style={styles.safeContainer}>
       {/* FOOD COURT TOP NAV */}
       <View style={styles.navBar}>
         <View style={styles.navLeft}>
           <View style={styles.badge}>
-            <Text style={{ fontSize: 12, fontWeight: '900', color: CampusTheme.colors.background }}>
+            <Text style={{ fontSize: 12, fontWeight: '900', color: themeColors.pillActiveText }}>
               #{myStallNumber || '?'}
             </Text>
           </View>
@@ -513,7 +414,7 @@ export default function FoodCourtScreen() {
             </Text>
             <Text style={styles.navSub}>
               Stall #{myStallNumber || '?'} • Staff:{' '}
-              <Text style={{ color: CampusTheme.colors.primary, fontWeight: '700' }}>
+              <Text style={{ color: themeColors.primary, fontWeight: '700' }}>
                 {profile?.name || 'Staff'}
               </Text>
             </Text>
@@ -531,7 +432,7 @@ export default function FoodCourtScreen() {
             <Ionicons
               name={soundEnabled ? 'volume-high' : 'volume-mute'}
               size={15}
-              color={soundEnabled ? '#10B981' : CampusTheme.colors.textMuted}
+              color={soundEnabled ? '#10B981' : themeColors.textMuted}
             />
             <Text
               style={[
@@ -545,16 +446,29 @@ export default function FoodCourtScreen() {
 
           {soundEnabled && (
             <Pressable style={styles.soundTestBtn} onPress={handleTestChime}>
-              <Ionicons name="musical-notes" size={13} color={CampusTheme.colors.primary} />
+              <Ionicons name="musical-notes" size={13} color={themeColors.primary} />
             </Pressable>
           )}
 
+          <Pressable
+            accessibilityLabel={isDark ? 'Switch to light mode' : 'Switch to dark mode'}
+            style={styles.themeToggleBtn}
+            onPress={toggleTheme}
+          >
+            <Ionicons
+              name={isDark ? 'sunny-outline' : 'moon-outline'}
+              size={15}
+              color={isDark ? '#FBBF24' : themeColors.primary}
+            />
+            <Text style={styles.themeToggleText}>{isDark ? 'Light' : 'Dark'}</Text>
+          </Pressable>
+
           <Pressable style={styles.switchPortalBtn} onPress={() => router.replace('/login')}>
-            <Ionicons name="swap-horizontal" size={16} color={CampusTheme.colors.primary} />
+            <Ionicons name="swap-horizontal" size={16} color={themeColors.primary} />
             <Text style={styles.switchPortalText}>Portals</Text>
           </Pressable>
           <Pressable style={styles.logoutBtn} onPress={logout}>
-            <Ionicons name="log-out-outline" size={18} color={CampusTheme.colors.danger} />
+            <Ionicons name="log-out-outline" size={18} color={themeColors.danger} />
           </Pressable>
         </View>
       </View>
@@ -568,7 +482,7 @@ export default function FoodCourtScreen() {
           <Ionicons
             name="receipt"
             size={15}
-            color={viewMode === 'orders' ? CampusTheme.colors.background : CampusTheme.colors.primary}
+            color={viewMode === 'orders' ? themeColors.pillActiveText : themeColors.primary}
           />
           <Text style={[styles.modeBtnText, viewMode === 'orders' && styles.activeModeBtnText]}>
             Orders ({orders.length})
@@ -582,24 +496,10 @@ export default function FoodCourtScreen() {
           <Ionicons
             name="restaurant"
             size={15}
-            color={viewMode === 'menu' ? CampusTheme.colors.background : CampusTheme.colors.primary}
+            color={viewMode === 'menu' ? themeColors.pillActiveText : themeColors.primary}
           />
           <Text style={[styles.modeBtnText, viewMode === 'menu' && styles.activeModeBtnText]}>
             Menu ({foodItems.length})
-          </Text>
-        </Pressable>
-
-        <Pressable
-          style={[styles.modeBtn, viewMode === 'payout' && styles.activeModeBtn]}
-          onPress={() => setViewMode('payout')}
-        >
-          <Ionicons
-            name="card"
-            size={15}
-            color={viewMode === 'payout' ? CampusTheme.colors.background : CampusTheme.colors.primary}
-          />
-          <Text style={[styles.modeBtnText, viewMode === 'payout' && styles.activeModeBtnText]}>
-            Bank & Payout
           </Text>
         </Pressable>
       </View>
@@ -701,7 +601,7 @@ export default function FoodCourtScreen() {
       >
         {filteredOrders.length === 0 ? (
           <View style={styles.emptyQueue}>
-            <Ionicons name="checkmark-done-circle" size={48} color={CampusTheme.colors.primary} />
+            <Ionicons name="checkmark-done-circle" size={48} color={themeColors.primary} />
             <Text style={styles.emptyTitle}>Queue is Clear</Text>
             <Text style={styles.emptySub}>No orders currently in {activeTab} stage.</Text>
           </View>
@@ -722,7 +622,7 @@ export default function FoodCourtScreen() {
 
                   {/* PROMINENT CUSTOMER NAME DISPLAY */}
                   <View style={styles.customerCardBadge}>
-                    <Ionicons name="person-circle" size={18} color={CampusTheme.colors.primary} />
+                    <Ionicons name="person-circle" size={18} color={themeColors.primary} />
                     <Text style={styles.customerNameText}>
                       {order.studentName || 'Student Customer'}
                     </Text>
@@ -735,27 +635,31 @@ export default function FoodCourtScreen() {
                 <View
                   style={[
                     styles.paymentStatusBadge,
-                    order.paymentStatus === 'paid'
+                    order.paymentStatus === 'cash_received' || order.paymentStatus === 'paid'
                       ? styles.paymentStatusPaidBadge
                       : styles.paymentStatusCashBadge,
                   ]}
                 >
                   <Ionicons
-                    name={order.paymentMethod === 'UPI' ? 'qr-code' : 'cash'}
+                    name="cash"
                     size={13}
-                    color={order.paymentStatus === 'paid' ? '#0D1411' : '#FDE047'}
+                    color={
+                      order.paymentStatus === 'cash_received' || order.paymentStatus === 'paid'
+                        ? themeColors.pillActiveText
+                        : isDark
+                        ? '#FDE047'
+                        : themeColors.warning
+                    }
                   />
                   <Text
                     style={[
                       styles.paymentStatusText,
-                      order.paymentStatus === 'paid'
+                      order.paymentStatus === 'cash_received' || order.paymentStatus === 'paid'
                         ? styles.paymentStatusPaidText
                         : styles.paymentStatusCashText,
                     ]}
                   >
-                    {order.paymentMethod === 'UPI' && order.paymentStatus === 'paid'
-                      ? 'UPI · PAID'
-                      : order.paymentStatus === 'cash_received'
+                    {order.paymentStatus === 'cash_received' || order.paymentStatus === 'paid'
                       ? 'CASH RECEIVED'
                       : 'CASH DUE'}
                   </Text>
@@ -785,7 +689,7 @@ export default function FoodCourtScreen() {
                     style={styles.actionBtnPrimary}
                     onPress={() => handleStatusChange(order.id, 'accepted')}
                   >
-                    <Ionicons name="checkmark" size={16} color={CampusTheme.colors.background} />
+                    <Ionicons name="checkmark" size={16} color={themeColors.pillActiveText} />
                     <Text style={styles.actionBtnPrimaryText}>Accept Order</Text>
                   </Pressable>
                 )}
@@ -795,7 +699,7 @@ export default function FoodCourtScreen() {
                     style={styles.actionBtnPrimary}
                     onPress={() => handleStatusChange(order.id, 'preparing')}
                   >
-                    <Ionicons name="flame" size={16} color={CampusTheme.colors.background} />
+                    <Ionicons name="flame" size={16} color={themeColors.pillActiveText} />
                     <Text style={styles.actionBtnPrimaryText}>Start Preparing</Text>
                   </Pressable>
                 )}
@@ -805,61 +709,42 @@ export default function FoodCourtScreen() {
                     style={styles.actionBtnReady}
                     onPress={() => handleStatusChange(order.id, 'ready')}
                   >
-                    <Ionicons name="notifications" size={16} color={CampusTheme.colors.background} />
+                    <Ionicons name="notifications" size={16} color={themeColors.pillActiveText} />
                     <Text style={styles.actionBtnReadyText}>Mark Ready & Alert Student</Text>
                   </Pressable>
                 )}
 
                 {order.orderStatus === 'ready' && (
                   <View style={styles.readyActions}>
-                    {order.paymentMethod === 'CASH' && order.paymentStatus !== 'paid' ? (
-                      <>
-                        {/* 1-CLICK CASH PICKUP: CASH IS COLLECTED, NO OTP REQUIRED */}
-                        <Pressable
-                          style={styles.cashPickupBtn}
-                          onPress={() => handleCompleteCashPickup(order.id)}
-                        >
-                          <Ionicons name="cash" size={18} color="#0D1411" />
-                          <Text style={styles.cashPickupBtnText}>
-                            💵 Receive Cash (₹{order.total}) & Hand Over Food
-                          </Text>
-                        </Pressable>
+                    <Pressable
+                      style={styles.cashPickupBtn}
+                      onPress={() => handleCompleteCashPickup(order.id)}
+                    >
+                      <Ionicons name="cash" size={18} color="#0D1411" />
+                      <Text style={styles.cashPickupBtnText}>
+                        💵 Receive Cash (₹{order.total}) & Hand Over Food
+                      </Text>
+                    </Pressable>
 
-                        {/* SECONDARY OTP VERIFICATION (OPTIONAL FOR CASH) */}
-                        <Pressable
-                          style={styles.actionBtnOtpSecondary}
-                          onPress={() => {
-                            setSelectedOrderForOtp(order);
-                            setEnteredOtp('');
-                            setOtpFeedback(null);
-                          }}
-                        >
-                          <Ionicons name="keypad" size={14} color={CampusTheme.colors.primary} />
-                          <Text style={styles.actionBtnOtpSecondaryText}>
-                            Or Verify 4-Digit OTP ({order.pickupOtp})
-                          </Text>
-                        </Pressable>
-                      </>
-                    ) : (
-                      /* ONLINE UPI ORDERS: REQUIRE 4-DIGIT SECURE PICKUP OTP */
-                      <Pressable
-                        style={styles.actionBtnOtp}
-                        onPress={() => {
-                          setSelectedOrderForOtp(order);
-                          setEnteredOtp('');
-                          setOtpFeedback(null);
-                        }}
-                      >
-                        <Ionicons name="shield-checkmark" size={16} color={CampusTheme.colors.background} />
-                        <Text style={styles.actionBtnOtpText}>🔑 Verify 4-Digit OTP & Complete Pickup</Text>
-                      </Pressable>
-                    )}
+                    <Pressable
+                      style={styles.actionBtnOtpSecondary}
+                      onPress={() => {
+                        setSelectedOrderForOtp(order);
+                        setEnteredOtp('');
+                        setOtpFeedback(null);
+                      }}
+                    >
+                      <Ionicons name="keypad" size={14} color={themeColors.primary} />
+                      <Text style={styles.actionBtnOtpSecondaryText}>
+                        Or Verify 4-Digit OTP ({order.pickupOtp})
+                      </Text>
+                    </Pressable>
                   </View>
                 )}
 
                 {order.orderStatus === 'completed' && (
                   <View style={styles.completedBadge}>
-                    <Ionicons name="checkmark-circle" size={16} color={CampusTheme.colors.primary} />
+                    <Ionicons name="checkmark-circle" size={16} color={themeColors.primary} />
                     <Text style={styles.completedText}>
                       Completed & Handed Over at{' '}
                       {order.pickupVerifiedAt
@@ -877,7 +762,7 @@ export default function FoodCourtScreen() {
         )}
       </ScrollView>
         </>
-      ) : viewMode === 'menu' ? (
+      ) : (
         /* MENU & PRICING MANAGEMENT */
         <ScrollView style={styles.container} contentContainerStyle={styles.contentContainer}>
           {/* MENU HEADER WITH METRICS & ADD DISH */}
@@ -916,24 +801,24 @@ export default function FoodCourtScreen() {
                 setShowAddDishModal(true);
               }}
             >
-              <Ionicons name="add" size={18} color="#0D1411" />
+              <Ionicons name="add" size={18} color={themeColors.pillActiveText} />
               <Text style={styles.addDishBtnText}>+ Add Dish</Text>
             </Pressable>
           </View>
 
           {/* SEARCH BAR */}
           <View style={styles.menuSearchContainer}>
-            <Ionicons name="search" size={18} color={CampusTheme.colors.textMuted} />
+            <Ionicons name="search" size={18} color={themeColors.textMuted} />
             <TextInput
               style={styles.menuSearchInput}
               placeholder="Search dishes or items..."
-              placeholderTextColor={CampusTheme.colors.textDim}
+              placeholderTextColor={themeColors.textDim}
               value={menuSearch}
               onChangeText={setMenuSearch}
             />
             {menuSearch ? (
               <Pressable onPress={() => setMenuSearch('')}>
-                <Ionicons name="close-circle" size={18} color={CampusTheme.colors.textMuted} />
+                <Ionicons name="close-circle" size={18} color={themeColors.textMuted} />
               </Pressable>
             ) : null}
           </View>
@@ -979,7 +864,7 @@ export default function FoodCourtScreen() {
           <View style={styles.foodItemList}>
             {filteredFoodItems.length === 0 ? (
               <View style={styles.emptyQueue}>
-                <Ionicons name="fast-food-outline" size={48} color={CampusTheme.colors.textDim} />
+                <Ionicons name="fast-food-outline" size={48} color={themeColors.textDim} />
                 <Text style={styles.emptyTitle}>No Dishes Found</Text>
                 <Text style={styles.emptySub}>Add a new dish to your canteen menu.</Text>
               </View>
@@ -994,7 +879,7 @@ export default function FoodCourtScreen() {
                       <Image source={{ uri: item.imageUrl }} style={styles.dishThumb} />
                     ) : (
                       <View style={styles.dishThumbPlaceholder}>
-                        <Ionicons name="fast-food" size={24} color={CampusTheme.colors.primary} />
+                        <Ionicons name="fast-food" size={24} color={themeColors.primary} />
                       </View>
                     )}
 
@@ -1058,7 +943,7 @@ export default function FoodCourtScreen() {
                         style={styles.dishEditBtn}
                         onPress={() => handleStartEdit(item)}
                       >
-                        <Ionicons name="create-outline" size={14} color={CampusTheme.colors.primary} />
+                        <Ionicons name="create-outline" size={14} color={themeColors.primary} />
                         <Text style={styles.dishEditBtnText}>Edit</Text>
                       </Pressable>
 
@@ -1066,317 +951,13 @@ export default function FoodCourtScreen() {
                         style={styles.dishDeleteBtn}
                         onPress={() => handleDeleteItem(item.id)}
                       >
-                        <Ionicons name="trash-outline" size={15} color={CampusTheme.colors.danger} />
+                        <Ionicons name="trash-outline" size={15} color={themeColors.danger} />
                       </Pressable>
                     </View>
                   </View>
                 </View>
               ))
             )}
-          </View>
-        </ScrollView>
-      ) : (
-        /* BANK & PAYOUT DASHBOARD */
-        <ScrollView style={styles.container} contentContainerStyle={styles.contentContainer}>
-          {/* HEADER CARD */}
-          <View style={styles.bankHeaderCard}>
-            <View style={styles.bankHeaderLeft}>
-              <Text style={styles.bankHeaderTitle}>Direct Bank Payout & Settlement</Text>
-              <Text style={styles.bankHeaderSub}>
-                Manage where student canteen payments are deposited. When you update your receiving
-                bank or UPI ID, all student checkout QR codes update immediately.
-              </Text>
-            </View>
-
-            <View style={{ flexDirection: 'row', gap: 8, flexWrap: 'wrap' }}>
-              <Pressable
-                style={[
-                  styles.updateBankBtn,
-                  {
-                    backgroundColor: '#1E3528',
-                    borderWidth: 1,
-                    borderColor: CampusTheme.colors.primary,
-                  },
-                ]}
-                onPress={() => setShowStandeeModal(true)}
-              >
-                <Ionicons name="qr-code" size={15} color={CampusTheme.colors.primary} />
-                <Text style={[styles.updateBankBtnText, { color: CampusTheme.colors.primary }]}>
-                  Counter Standee QR
-                </Text>
-              </Pressable>
-
-              <Pressable style={styles.updateBankBtn} onPress={openUpdateBankModal}>
-                <Ionicons name="create-outline" size={15} color="#0D1411" />
-                <Text style={styles.updateBankBtnText}>Update Receiving Bank</Text>
-              </Pressable>
-            </View>
-          </View>
-
-          {/* SUCCESS TOAST */}
-          {bankUpdateToast && (
-            <View style={styles.bankToastBox}>
-              <Ionicons name="checkmark-circle" size={18} color="#34D399" />
-              <Text style={styles.bankToastText}>{bankUpdateToast}</Text>
-            </View>
-          )}
-
-          {/* HERO DESTINATION BANK CARD */}
-          <View style={styles.bankHeroCard}>
-            <View style={styles.bankHeroTop}>
-              <View style={styles.bankLogoBox}>
-                <View style={styles.bankIconCircle}>
-                  <Ionicons name="business" size={22} color={CampusTheme.colors.primary} />
-                </View>
-                <View>
-                  <Text style={styles.bankHeroName}>
-                    {payoutConfig?.bankName || 'HDFC Bank'}
-                  </Text>
-                  <Text style={styles.bankHeroType}>
-                    Primary Receiving Business Account
-                  </Text>
-                </View>
-              </View>
-
-              <View style={styles.verifiedPill}>
-                <Ionicons name="checkmark-circle" size={13} color="#34D399" />
-                <Text style={styles.verifiedPillText}>Penny-Drop Verified</Text>
-              </View>
-            </View>
-
-            {/* DETAILS GRID */}
-            <View style={styles.bankDetailsGrid}>
-              <View style={styles.bankDetailRow}>
-                <Text style={styles.bankDetailLabel}>Food Court / Outlet</Text>
-                <Text style={styles.bankDetailVal}>
-                  {payoutConfig?.businessName || 'JSPM Central Food Court'}
-                </Text>
-              </View>
-
-              <View style={styles.bankDetailRow}>
-                <Text style={styles.bankDetailLabel}>Account Holder Name</Text>
-                <Text style={styles.bankDetailVal}>
-                  {payoutConfig?.accountHolderName || 'Suresh Patil'}
-                </Text>
-              </View>
-
-              <View style={styles.bankDetailRow}>
-                <Text style={styles.bankDetailLabel}>Bank Account Number</Text>
-                <View style={styles.accountNumberRow}>
-                  <Text style={styles.accountNumberText}>
-                    {showAccountNumber
-                      ? payoutConfig?.accountNumber || '50100492819283'
-                      : `•••• •••• •••• ${
-                          payoutConfig?.accountNumber
-                            ? payoutConfig.accountNumber.slice(-4)
-                            : '9283'
-                        }`}
-                  </Text>
-                  <Pressable
-                    style={styles.revealBtn}
-                    onPress={() => setShowAccountNumber(!showAccountNumber)}
-                  >
-                    <Ionicons
-                      name={showAccountNumber ? 'eye-off-outline' : 'eye-outline'}
-                      size={16}
-                      color={CampusTheme.colors.primary}
-                    />
-                  </Pressable>
-                </View>
-              </View>
-
-              <View style={styles.bankDetailRow}>
-                <Text style={styles.bankDetailLabel}>IFSC Code</Text>
-                <Text style={styles.bankDetailVal}>
-                  {payoutConfig?.ifscCode || 'HDFC0001234'}
-                </Text>
-              </View>
-
-              <View style={styles.bankDetailRow}>
-                <Text style={styles.bankDetailLabel}>Merchant UPI ID (VPA)</Text>
-                <Text style={styles.bankVpaHighlight}>
-                  {payoutConfig?.upiVpa || 'suresh.canteen@okhdfcbank'}
-                </Text>
-              </View>
-
-              <View style={styles.bankDetailRow}>
-                <Text style={styles.bankDetailLabel}>Routing Engine</Text>
-                <Text style={[styles.bankDetailVal, { color: '#34D399' }]}>
-                  {payoutConfig?.gatewayProvider === 'UPI_DIRECT'
-                    ? 'Direct Dynamic UPI (0% MDR Fee)'
-                    : payoutConfig?.gatewayProvider === 'RAZORPAY_ROUTE'
-                    ? 'Razorpay Route (Marketplace Split)'
-                    : payoutConfig?.gatewayProvider === 'CASHFREE_SPLIT'
-                    ? 'Cashfree Easy Split'
-                    : 'PhonePe PG'}
-                </Text>
-              </View>
-            </View>
-
-            {/* CARD FOOTER */}
-            <View style={styles.bankHeroFooter}>
-              <Pressable style={styles.changeBankBtn} onPress={openUpdateBankModal}>
-                <Ionicons name="swap-horizontal" size={15} color={CampusTheme.colors.primary} />
-                <Text style={styles.changeBankBtnText}>Change Receiving Bank / UPI</Text>
-              </Pressable>
-
-              <Text style={styles.syncMetaText}>
-                Live Sync • Next student scan pays directly to this bank
-              </Text>
-            </View>
-          </View>
-
-          {/* FINANCIAL FLOW METRICS */}
-          <View style={styles.payoutMetricsRow}>
-            <View style={styles.payoutMetricCard}>
-              <Text style={styles.payoutMetricLabel}>Today's UPI Revenue</Text>
-              <Text style={styles.payoutMetricValue}>
-                ₹
-                {orders
-                  .filter((o) => o.paymentMethod === 'UPI' && o.paymentStatus === 'paid')
-                  .reduce((sum, o) => sum + o.total, 0) || 120}
-              </Text>
-              <Text style={styles.payoutMetricSub}>Directly credited in bank</Text>
-            </View>
-
-            <View style={styles.payoutMetricCard}>
-              <Text style={styles.payoutMetricLabel}>Settlement Speed</Text>
-              <Text style={styles.payoutMetricValue}>Instant</Text>
-              <Text style={styles.payoutMetricSub}>Real-time bank transfer</Text>
-            </View>
-
-            <View style={styles.payoutMetricCard}>
-              <Text style={styles.payoutMetricLabel}>MDR / Commission Fee</Text>
-              <Text style={[styles.payoutMetricValue, { color: '#34D399' }]}>₹0 (0%)</Text>
-              <Text style={styles.payoutMetricSub}>Zero deductions on UPI</Text>
-            </View>
-          </View>
-
-          {/* HOW PAYMENT GATEWAY JOINING WORKS GUIDE */}
-          <View style={styles.guideCard}>
-            <View style={styles.guideHeader}>
-              <Ionicons name="information-circle" size={20} color={CampusTheme.colors.primary} />
-              <Text style={styles.guideTitle}>
-                How Payment Gateway Joining Works for Canteen Owners
-              </Text>
-            </View>
-
-            {/* OPTION 1 */}
-            <View style={styles.guideOptionBox}>
-              <View style={styles.guideOptionHeader}>
-                <Text style={styles.guideOptionTitle}>
-                  1. Direct Dynamic UPI (Active & Recommended)
-                </Text>
-                <View style={styles.guideOptionBadge}>
-                  <Text style={styles.guideOptionBadgeText}>0% FEE</Text>
-                </View>
-              </View>
-              <Text style={styles.guideOptionText}>
-                Under RBI & NPCI rules, UPI merchant payments carry 0% MDR fee. Campus Connect
-                generates a dynamic UPI URI and QR code with your active VPA. When a student pays
-                via GPay, PhonePe, or Paytm, funds land immediately in your bank with zero
-                intermediary hold.
-              </Text>
-            </View>
-
-            {/* OPTION 2 */}
-            <View style={styles.guideOptionBox}>
-              <View style={styles.guideOptionHeader}>
-                <Text style={styles.guideOptionTitle}>
-                  2. Marketplace Route (Razorpay Route / Cashfree Split)
-                </Text>
-                <View
-                  style={[
-                    styles.guideOptionBadge,
-                    { backgroundColor: 'rgba(96, 165, 250, 0.2)' },
-                  ]}
-                >
-                  <Text style={[styles.guideOptionBadgeText, { color: '#60A5FA' }]}>
-                    CARDS + NETBANKING
-                  </Text>
-                </View>
-              </View>
-              <Text style={styles.guideOptionText}>
-                If you want to accept student Credit/Debit cards or split revenue automatically with
-                the college cafeteria account (e.g. 95% to canteen owner, 5% to college facilities),
-                your food court is linked as a Sub-Merchant account. Funds are settled on T+1
-                schedule directly into your linked bank account.
-              </Text>
-            </View>
-
-            {/* STEP BY STEP JOINING */}
-            <Text style={[styles.inputLabel, { marginTop: 14, marginBottom: 8 }]}>
-              5-Step Setup & Bank Switching Process:
-            </Text>
-            <View style={styles.stepsList}>
-              <View style={styles.stepItem}>
-                <Text style={styles.stepNum}>1</Text>
-                <Text style={styles.stepText}>
-                  Enter your business or proprietor bank account number, IFSC, and UPI ID in this
-                  portal.
-                </Text>
-              </View>
-              <View style={styles.stepItem}>
-                <Text style={styles.stepNum}>2</Text>
-                <Text style={styles.stepText}>
-                  The system validates your IFSC and runs an automated Penny-Drop check (₹1 test
-                  credit) to confirm account ownership.
-                </Text>
-              </View>
-              <View style={styles.stepItem}>
-                <Text style={styles.stepNum}>3</Text>
-                <Text style={styles.stepText}>
-                  Your account is instantly set as the active payout destination for this college
-                  food court.
-                </Text>
-              </View>
-              <View style={styles.stepItem}>
-                <Text style={styles.stepNum}>4</Text>
-                <Text style={styles.stepText}>
-                  When students order from the Canteen tab, the QR code encodes your new bank UPI
-                  handle in real time.
-                </Text>
-              </View>
-              <View style={styles.stepItem}>
-                <Text style={styles.stepNum}>5</Text>
-                <Text style={styles.stepText}>
-                  Need to switch banks later? Simply click "Change Receiving Bank", input your new
-                  account, and all subsequent orders route to your new bank immediately!
-                </Text>
-              </View>
-            </View>
-          </View>
-
-          {/* RECENT SETTLEMENT TRANSFERS LEDGER */}
-          <View style={styles.guideCard}>
-            <View style={styles.guideHeader}>
-              <Ionicons name="receipt-outline" size={20} color={CampusTheme.colors.primary} />
-              <Text style={styles.guideTitle}>Recent Direct Bank Settlements</Text>
-            </View>
-
-            {orders
-              .filter((o) => o.paymentMethod === 'UPI')
-              .slice(0, 4)
-              .map((ord, idx) => (
-                <View key={ord.id || idx} style={styles.settlementLogRow}>
-                  <View style={styles.settlementLogLeft}>
-                    <Text style={styles.settlementOrderNum}>
-                      {ord.orderNumber} • {ord.studentName}
-                    </Text>
-                    <Text style={styles.settlementUtr}>
-                      UTR: UPI{ord.id.slice(-10)} • {payoutConfig?.bankName || 'HDFC Bank'} (••••
-                      {payoutConfig?.accountNumber ? payoutConfig.accountNumber.slice(-4) : '9283'}
-                      )
-                    </Text>
-                  </View>
-                  <View style={styles.settlementLogRight}>
-                    <Text style={styles.settlementAmount}>+ ₹{ord.total}</Text>
-                    <Text style={styles.settlementStatusBadge}>
-                      {ord.paymentStatus === 'paid' ? '✓ Deposited' : 'Pending Verification'}
-                    </Text>
-                  </View>
-                </View>
-              ))}
           </View>
         </ScrollView>
       )}
@@ -1394,7 +975,7 @@ export default function FoodCourtScreen() {
               <View style={styles.modalTop}>
                 <Text style={styles.modalHeading}>Add New Dish to Canteen</Text>
                 <Pressable onPress={() => setShowAddDishModal(false)}>
-                  <Ionicons name="close-circle" size={24} color={CampusTheme.colors.textMuted} />
+                  <Ionicons name="close-circle" size={24} color={themeColors.textMuted} />
                 </Pressable>
               </View>
 
@@ -1419,7 +1000,7 @@ export default function FoodCourtScreen() {
                         setDishDesc(`Freshly prepared hot ${p.name} at canteen counter.`);
                       }}
                     >
-                      <Ionicons name="flash" size={12} color={CampusTheme.colors.primary} />
+                      <Ionicons name="flash" size={12} color={themeColors.primary} />
                       <Text style={styles.presetChipText}>{p.name}</Text>
                     </Pressable>
                   ))}
@@ -1429,7 +1010,7 @@ export default function FoodCourtScreen() {
                 <TextInput
                   style={styles.textInput}
                   placeholder="e.g. Paneer Roll"
-                  placeholderTextColor={CampusTheme.colors.textDim}
+                  placeholderTextColor={themeColors.textDim}
                   value={dishName}
                   onChangeText={setDishName}
                 />
@@ -1440,7 +1021,7 @@ export default function FoodCourtScreen() {
                     <TextInput
                       style={styles.textInput}
                       placeholder="e.g. 50"
-                      placeholderTextColor={CampusTheme.colors.textDim}
+                      placeholderTextColor={themeColors.textDim}
                       keyboardType="numeric"
                       value={dishPrice}
                       onChangeText={setDishPrice}
@@ -1452,7 +1033,7 @@ export default function FoodCourtScreen() {
                     <TextInput
                       style={styles.textInput}
                       placeholder="e.g. 10"
-                      placeholderTextColor={CampusTheme.colors.textDim}
+                      placeholderTextColor={themeColors.textDim}
                       keyboardType="numeric"
                       value={dishPrepTime}
                       onChangeText={setDishPrepTime}
@@ -1510,7 +1091,7 @@ export default function FoodCourtScreen() {
                 <TextInput
                   style={styles.textInput}
                   placeholder="Delicious ingredients and spices..."
-                  placeholderTextColor={CampusTheme.colors.textDim}
+                  placeholderTextColor={themeColors.textDim}
                   value={dishDesc}
                   onChangeText={setDishDesc}
                 />
@@ -1519,14 +1100,14 @@ export default function FoodCourtScreen() {
                 <TextInput
                   style={styles.textInput}
                   placeholder="https://images.unsplash.com/..."
-                  placeholderTextColor={CampusTheme.colors.textDim}
+                  placeholderTextColor={themeColors.textDim}
                   value={dishImageUrl}
                   onChangeText={setDishImageUrl}
                 />
               </ScrollView>
 
               <Pressable style={styles.saveDishBtn} onPress={handleAddDish}>
-                <Ionicons name="checkmark-circle" size={18} color="#0D1411" />
+                <Ionicons name="checkmark-circle" size={18} color={themeColors.pillActiveText} />
                 <Text style={styles.saveDishBtnText}>Save Dish to Canteen</Text>
               </Pressable>
             </View>
@@ -1547,7 +1128,7 @@ export default function FoodCourtScreen() {
               <View style={styles.modalTop}>
                 <Text style={styles.modalHeading}>Edit: {editingItem.name}</Text>
                 <Pressable onPress={() => setEditingItem(null)}>
-                  <Ionicons name="close-circle" size={24} color={CampusTheme.colors.textMuted} />
+                  <Ionicons name="close-circle" size={24} color={themeColors.textMuted} />
                 </Pressable>
               </View>
 
@@ -1555,7 +1136,7 @@ export default function FoodCourtScreen() {
               <TextInput
                 style={styles.textInput}
                 placeholder="Price in ₹"
-                placeholderTextColor={CampusTheme.colors.textDim}
+                placeholderTextColor={themeColors.textDim}
                 keyboardType="numeric"
                 value={editPrice}
                 onChangeText={setEditPrice}
@@ -1565,7 +1146,7 @@ export default function FoodCourtScreen() {
               <TextInput
                 style={styles.textInput}
                 placeholder="Minutes"
-                placeholderTextColor={CampusTheme.colors.textDim}
+                placeholderTextColor={themeColors.textDim}
                 keyboardType="numeric"
                 value={editPrepTime}
                 onChangeText={setEditPrepTime}
@@ -1597,7 +1178,7 @@ export default function FoodCourtScreen() {
               </View>
 
               <Pressable style={styles.saveDishBtn} onPress={handleSaveEdit}>
-                <Ionicons name="checkmark-circle" size={18} color="#0D1411" />
+                <Ionicons name="checkmark-circle" size={18} color={themeColors.pillActiveText} />
                 <Text style={styles.saveDishBtnText}>Update Dish Details</Text>
               </Pressable>
             </View>
@@ -1617,17 +1198,17 @@ export default function FoodCourtScreen() {
             <View style={styles.otpModalCard}>
               <View style={styles.otpModalTop}>
                 <View style={styles.otpIconCircle}>
-                  <Ionicons name="shield-checkmark" size={24} color={CampusTheme.colors.background} />
+                  <Ionicons name="shield-checkmark" size={24} color={themeColors.pillActiveText} />
                 </View>
                 <Pressable onPress={() => setSelectedOrderForOtp(null)}>
-                  <Ionicons name="close-circle" size={26} color={CampusTheme.colors.textMuted} />
+                  <Ionicons name="close-circle" size={26} color={themeColors.textMuted} />
                 </Pressable>
               </View>
 
               <Text style={styles.otpModalTitle}>Verify 4-Digit Pickup OTP</Text>
               <Text style={styles.otpModalSubtitle}>
                 Ask student{' '}
-                <Text style={{ color: CampusTheme.colors.primary, fontWeight: '800' }}>
+                <Text style={{ color: themeColors.primary, fontWeight: '800' }}>
                   {selectedOrderForOtp.studentName}
                 </Text>{' '}
                 for their 4-digit pickup code for order {selectedOrderForOtp.orderNumber}.
@@ -1636,7 +1217,7 @@ export default function FoodCourtScreen() {
               <TextInput
                 style={styles.otpInput}
                 placeholder="4-digit OTP (e.g. 4827)"
-                placeholderTextColor={CampusTheme.colors.textDim}
+                placeholderTextColor={themeColors.textDim}
                 keyboardType="number-pad"
                 maxLength={4}
                 value={enteredOtp}
@@ -1653,7 +1234,7 @@ export default function FoodCourtScreen() {
                   <Ionicons
                     name={otpFeedback.success ? 'checkmark-circle' : 'alert-circle'}
                     size={18}
-                    color={otpFeedback.success ? CampusTheme.colors.primary : CampusTheme.colors.danger}
+                    color={otpFeedback.success ? themeColors.primary : themeColors.danger}
                   />
                   <Text
                     style={[
@@ -1673,7 +1254,7 @@ export default function FoodCourtScreen() {
                   disabled={otpVerifying}
                 >
                   {otpVerifying ? (
-                    <ActivityIndicator color={CampusTheme.colors.background} />
+                    <ActivityIndicator color={themeColors.pillActiveText} />
                   ) : (
                     <Text style={styles.verifyOtpBtnText}>Verify & Complete Pickup</Text>
                   )}
@@ -1690,384 +1271,24 @@ export default function FoodCourtScreen() {
           </View>
         </Modal>
       )}
-
-      {/* UPDATE DESTINATION BANK & PAYOUT MODAL */}
-      {showUpdateBankModal && (
-        <Modal
-          visible={showUpdateBankModal}
-          transparent
-          animationType="fade"
-          onRequestClose={() => setShowUpdateBankModal(false)}
-        >
-          <View style={styles.modalOverlay}>
-            <View style={styles.modalCard}>
-              <View style={styles.modalTop}>
-                <View>
-                  <Text style={styles.modalHeading}>Change Destination Bank & UPI</Text>
-                  <Text style={styles.bankHeaderSub}>
-                    Payouts will immediately route to this new bank account.
-                  </Text>
-                </View>
-                <Pressable onPress={() => setShowUpdateBankModal(false)}>
-                  <Ionicons name="close-circle" size={24} color={CampusTheme.colors.textMuted} />
-                </Pressable>
-              </View>
-
-              <ScrollView style={{ maxHeight: 440 }} showsVerticalScrollIndicator={false}>
-                {/* QUICK PRESET BANK PICKER */}
-                <Text style={styles.inputLabel}>Quick Bank Presets</Text>
-                <ScrollView
-                  horizontal
-                  showsHorizontalScrollIndicator={false}
-                  contentContainerStyle={styles.bankPresetScroll}
-                >
-                  {[
-                    { name: 'HDFC Bank', ifsc: 'HDFC0001234', upi: 'okhdfcbank' },
-                    { name: 'State Bank of India', ifsc: 'SBIN0002145', upi: 'oksbi' },
-                    { name: 'ICICI Bank', ifsc: 'ICIC0000456', upi: 'okicici' },
-                    { name: 'Axis Bank', ifsc: 'UTIB0000789', upi: 'okaxis' },
-                    { name: 'Kotak Bank', ifsc: 'KKBK0000321', upi: 'kotak' },
-                    { name: 'Bank of Baroda', ifsc: 'BARB0TATHAW', upi: 'barodampay' },
-                  ].map((preset) => {
-                    const isSelected = bankNameInput === preset.name;
-                    return (
-                      <Pressable
-                        key={preset.name}
-                        style={[
-                          styles.bankPresetChip,
-                          isSelected && styles.bankPresetChipActive,
-                        ]}
-                        onPress={() => {
-                          setBankNameInput(preset.name);
-                          setIfscInput(preset.ifsc);
-                          const holderSlug =
-                            accountHolderInput.trim().toLowerCase().split(' ')[0] || 'canteen';
-                          setUpiVpaInput(`${holderSlug}@${preset.upi}`);
-                        }}
-                      >
-                        <Text
-                          style={[
-                            styles.bankPresetChipText,
-                            isSelected && styles.bankPresetChipTextActive,
-                          ]}
-                        >
-                          {preset.name}
-                        </Text>
-                      </Pressable>
-                    );
-                  })}
-                </ScrollView>
-
-                {/* OUTLET & HOLDER */}
-                <View style={styles.formRow}>
-                  <View style={{ flex: 1 }}>
-                    <Text style={styles.inputLabel}>Outlet / Business Name *</Text>
-                    <TextInput
-                      style={styles.textInput}
-                      placeholder="e.g. JSPM Food Court"
-                      placeholderTextColor={CampusTheme.colors.textDim}
-                      value={businessNameInput}
-                      onChangeText={setBusinessNameInput}
-                    />
-                  </View>
-                  <View style={{ flex: 1 }}>
-                    <Text style={styles.inputLabel}>Account Holder Name *</Text>
-                    <TextInput
-                      style={styles.textInput}
-                      placeholder="e.g. Suresh Patil"
-                      placeholderTextColor={CampusTheme.colors.textDim}
-                      value={accountHolderInput}
-                      onChangeText={setAccountHolderInput}
-                    />
-                  </View>
-                </View>
-
-                {/* BANK NAME */}
-                <Text style={styles.inputLabel}>Bank Name *</Text>
-                <TextInput
-                  style={styles.textInput}
-                  placeholder="e.g. HDFC Bank"
-                  placeholderTextColor={CampusTheme.colors.textDim}
-                  value={bankNameInput}
-                  onChangeText={setBankNameInput}
-                />
-
-                {/* ACCOUNT NUMBERS */}
-                <View style={styles.formRow}>
-                  <View style={{ flex: 1 }}>
-                    <Text style={styles.inputLabel}>Account Number *</Text>
-                    <TextInput
-                      style={styles.textInput}
-                      placeholder="e.g. 50100492819283"
-                      placeholderTextColor={CampusTheme.colors.textDim}
-                      keyboardType="numeric"
-                      value={accountNumberInput}
-                      onChangeText={setAccountNumberInput}
-                      secureTextEntry={!showAccountNumber}
-                    />
-                  </View>
-                  <View style={{ flex: 1 }}>
-                    <Text style={styles.inputLabel}>Confirm Account No. *</Text>
-                    <TextInput
-                      style={styles.textInput}
-                      placeholder="Re-enter Account No."
-                      placeholderTextColor={CampusTheme.colors.textDim}
-                      keyboardType="numeric"
-                      value={confirmAccNumberInput}
-                      onChangeText={setConfirmAccNumberInput}
-                    />
-                  </View>
-                </View>
-
-                {/* IFSC & UPI ID */}
-                <View style={styles.formRow}>
-                  <View style={{ flex: 1 }}>
-                    <Text style={styles.inputLabel}>IFSC Code *</Text>
-                    <TextInput
-                      style={styles.textInput}
-                      placeholder="e.g. HDFC0001234"
-                      placeholderTextColor={CampusTheme.colors.textDim}
-                      autoCapitalize="characters"
-                      value={ifscInput}
-                      onChangeText={(t) => setIfscInput(t.toUpperCase())}
-                    />
-                  </View>
-                  <View style={{ flex: 1 }}>
-                    <Text style={styles.inputLabel}>Merchant UPI VPA *</Text>
-                    <TextInput
-                      style={styles.textInput}
-                      placeholder="name@okhdfcbank"
-                      placeholderTextColor={CampusTheme.colors.textDim}
-                      autoCapitalize="none"
-                      value={upiVpaInput}
-                      onChangeText={setUpiVpaInput}
-                    />
-                  </View>
-                </View>
-
-                {/* GATEWAY ENGINE SELECTOR */}
-                <Text style={styles.inputLabel}>Gateway Engine / Settlement Mode</Text>
-                <View style={styles.providerToggleRow}>
-                  {[
-                    { key: 'UPI_DIRECT', label: 'Direct Dynamic UPI (0% Fee · Instant)' },
-                    { key: 'RAZORPAY_ROUTE', label: 'Razorpay Route (Marketplace)' },
-                    { key: 'CASHFREE_SPLIT', label: 'Cashfree Split' },
-                  ].map((opt) => (
-                    <Pressable
-                      key={opt.key}
-                      style={[
-                        styles.providerChip,
-                        gatewayProviderInput === opt.key && styles.providerChipActive,
-                      ]}
-                      onPress={() => setGatewayProviderInput(opt.key as any)}
-                    >
-                      <Text
-                        style={[
-                          styles.providerChipText,
-                          gatewayProviderInput === opt.key && styles.providerChipTextActive,
-                        ]}
-                      >
-                        {opt.label}
-                      </Text>
-                    </Pressable>
-                  ))}
-                </View>
-
-                {/* PENNY DROP SIMULATION NOTICE */}
-                <View style={styles.pennyNoticeBox}>
-                  <Ionicons name="shield-checkmark" size={16} color="#34D399" />
-                  <Text style={styles.pennyNoticeText}>
-                    Automated Penny-Drop (₹1 credit) verification runs automatically to verify
-                    account validity. Zero downtime for students ordering.
-                  </Text>
-                </View>
-              </ScrollView>
-
-              <Pressable
-                style={[styles.saveDishBtn, savingBank && { opacity: 0.7 }]}
-                onPress={handleSaveBankDetails}
-                disabled={savingBank}
-              >
-                {savingBank ? (
-                  <ActivityIndicator color="#0D1411" />
-                ) : (
-                  <>
-                    <Ionicons name="checkmark-circle" size={18} color="#0D1411" />
-                    <Text style={styles.saveDishBtnText}>Verify & Save Destination Bank</Text>
-                  </>
-                )}
-              </Pressable>
-            </View>
-          </View>
-        </Modal>
-      )}
-
-      {/* COUNTER QR STANDEE MODAL */}
-      {showStandeeModal && (
-        <Modal
-          visible={showStandeeModal}
-          transparent
-          animationType="fade"
-          onRequestClose={() => setShowStandeeModal(false)}
-        >
-          <View style={styles.modalOverlay}>
-            <View style={[styles.modalCard, { maxWidth: 420, alignItems: 'center' }]}>
-              <View style={[styles.modalTop, { width: '100%' }]}>
-                <View>
-                  <Text style={styles.modalHeading}>Counter QR Standee</Text>
-                  <Text style={styles.bankHeaderSub}>Display or print for your billing counter</Text>
-                </View>
-                <Pressable onPress={() => setShowStandeeModal(false)}>
-                  <Ionicons name="close-circle" size={24} color={CampusTheme.colors.textMuted} />
-                </Pressable>
-              </View>
-
-              {/* PRINTABLE STANDEE SHEET */}
-              <View
-                style={{
-                  backgroundColor: '#FFFFFF',
-                  borderRadius: 16,
-                  padding: 20,
-                  width: '100%',
-                  alignItems: 'center',
-                  borderWidth: 2,
-                  borderColor: CampusTheme.colors.primary,
-                  marginVertical: 10,
-                }}
-              >
-                {/* STANDEE HEADER */}
-                <View
-                  style={{
-                    flexDirection: 'row',
-                    alignItems: 'center',
-                    gap: 8,
-                    marginBottom: 8,
-                  }}
-                >
-                  <Ionicons name="school" size={20} color="#064E3B" />
-                  <Text
-                    style={{
-                      fontSize: 13,
-                      fontWeight: '800',
-                      color: '#064E3B',
-                      letterSpacing: 0.5,
-                    }}
-                  >
-                    {college?.shortName || "JSPM's Campus"}
-                  </Text>
-                </View>
-
-                <Text
-                  style={{
-                    fontSize: 17,
-                    fontWeight: '900',
-                    color: '#111827',
-                    textAlign: 'center',
-                  }}
-                >
-                  {payoutConfig?.businessName || 'Central Food Court'}
-                </Text>
-                <Text
-                  style={{
-                    fontSize: 11,
-                    color: '#6B7280',
-                    fontWeight: '600',
-                    marginBottom: 12,
-                  }}
-                >
-                  Official Direct UPI Counter Payment
-                </Text>
-
-                {/* BIG QR CODE */}
-                <View
-                  style={{
-                    padding: 10,
-                    backgroundColor: '#F9FAFB',
-                    borderRadius: 12,
-                    borderWidth: 1,
-                    borderColor: '#E5E7EB',
-                  }}
-                >
-                  <Image
-                    source={{
-                      uri: `https://api.qrserver.com/v1/create-qr-code/?size=240x240&data=${encodeURIComponent(
-                        `upi://pay?pa=${
-                          payoutConfig?.upiVpa || 'suresh.canteen@okhdfcbank'
-                        }&pn=${encodeURIComponent(
-                          payoutConfig?.businessName || 'JSPM Food Court'
-                        )}&cu=INR`
-                      )}`,
-                    }}
-                    style={{ width: 200, height: 200, borderRadius: 6 }}
-                    resizeMode="contain"
-                  />
-                </View>
-
-                {/* VPA & BANK BADGE */}
-                <View style={{ marginTop: 12, alignItems: 'center' }}>
-                  <Text style={{ fontSize: 12, fontWeight: '800', color: '#059669' }}>
-                    UPI ID: {payoutConfig?.upiVpa || 'suresh.canteen@okhdfcbank'}
-                  </Text>
-                  <Text style={{ fontSize: 10, color: '#4B5563', marginTop: 2 }}>
-                    Destination: {payoutConfig?.bankName || 'HDFC Bank'} (A/C: ••••
-                    {payoutConfig?.accountNumber
-                      ? payoutConfig.accountNumber.slice(-4)
-                      : '9283'}
-                    )
-                  </Text>
-                </View>
-
-                {/* ACCEPTED APPS LOGO FOOTER */}
-                <View
-                  style={{
-                    flexDirection: 'row',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    gap: 6,
-                    marginTop: 14,
-                    paddingTop: 10,
-                    borderTopWidth: 1,
-                    borderTopColor: '#E5E7EB',
-                    width: '100%',
-                  }}
-                >
-                  <Text style={{ fontSize: 9, fontWeight: '800', color: '#9CA3AF' }}>
-                    ACCEPTED HERE:
-                  </Text>
-                  <Text style={{ fontSize: 10, fontWeight: '700', color: '#374151' }}>
-                    GPay • PhonePe • Paytm • BHIM
-                  </Text>
-                </View>
-              </View>
-
-              {/* PRINT BUTTON */}
-              <Pressable
-                style={[styles.saveDishBtn, { width: '100%', marginTop: 8 }]}
-                onPress={() => {
-                  if (typeof window !== 'undefined' && window.print) {
-                    window.print();
-                  } else {
-                    alert(
-                      'Take a screenshot or print this QR standee to display on your food court counter!'
-                    );
-                  }
-                }}
-              >
-                <Ionicons name="print-outline" size={18} color="#0D1411" />
-                <Text style={styles.saveDishBtnText}>Print Counter Standee</Text>
-              </Pressable>
-            </View>
-          </View>
-        </Modal>
-      )}
     </View>
   );
 }
 
-const styles = StyleSheet.create({
+type FoodThemeColors = typeof DarkThemeColors;
+
+const createStyles = (themeColors: FoodThemeColors, isDark: boolean) => {
+  const borderSubtle = isDark ? 'rgba(255, 255, 255, 0.06)' : 'rgba(15, 30, 23, 0.08)';
+  const borderCard = isDark ? 'rgba(142, 228, 175, 0.15)' : 'rgba(21, 128, 61, 0.14)';
+  const surfaceInner = isDark ? '#0E1712' : '#F2F7F4';
+  const surfaceDeep = isDark ? '#0A120E' : '#EDF4EF';
+  const surfaceChip = isDark ? '#1A2C23' : '#E8F3ED';
+  const modalOverlayBg = isDark ? 'rgba(0, 0, 0, 0.78)' : 'rgba(15, 30, 23, 0.45)';
+
+  return StyleSheet.create({
   safeContainer: {
     flex: 1,
-    backgroundColor: CampusTheme.colors.background,
+    backgroundColor: themeColors.background,
     ...(Platform.OS === 'web' ? { minHeight: '100vh' as any } : {}),
   },
   navBar: {
@@ -2077,9 +1298,9 @@ const styles = StyleSheet.create({
     paddingHorizontal: 20,
     paddingTop: 50,
     paddingBottom: 16,
-    backgroundColor: '#0E1713',
+    backgroundColor: themeColors.tabBarBg,
     borderBottomWidth: 1,
-    borderBottomColor: 'rgba(142, 228, 175, 0.12)',
+    borderBottomColor: themeColors.cardBorder,
   },
   navLeft: {
     flexDirection: 'row',
@@ -2090,25 +1311,41 @@ const styles = StyleSheet.create({
     width: 36,
     height: 36,
     borderRadius: 10,
-    backgroundColor: CampusTheme.colors.primary,
+    backgroundColor: themeColors.primary,
     alignItems: 'center',
     justifyContent: 'center',
   },
   navTitle: {
     fontSize: 14,
     fontWeight: '800',
-    color: CampusTheme.colors.text,
+    color: themeColors.text,
     letterSpacing: 0.5,
   },
   navSub: {
     fontSize: 11,
-    color: CampusTheme.colors.textMuted,
+    color: themeColors.textMuted,
     marginTop: 1,
   },
   navRight: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 10,
+    gap: 8,
+  },
+  themeToggleBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    borderRadius: 8,
+    backgroundColor: themeColors.pillInactiveBg,
+    borderWidth: 1,
+    borderColor: themeColors.primaryBorder,
+  },
+  themeToggleText: {
+    color: themeColors.text,
+    fontSize: 11,
+    fontWeight: '700',
   },
   switchPortalBtn: {
     flexDirection: 'row',
@@ -2117,12 +1354,12 @@ const styles = StyleSheet.create({
     paddingHorizontal: 10,
     paddingVertical: 6,
     borderRadius: 8,
-    backgroundColor: '#162820',
+    backgroundColor: themeColors.pillInactiveBg,
     borderWidth: 1,
-    borderColor: 'rgba(142, 228, 175, 0.2)',
+    borderColor: themeColors.primaryBorder,
   },
   switchPortalText: {
-    color: CampusTheme.colors.primary,
+    color: themeColors.primary,
     fontSize: 11,
     fontWeight: '700',
   },
@@ -2130,9 +1367,9 @@ const styles = StyleSheet.create({
     padding: 6,
   },
   tabsContainer: {
-    backgroundColor: '#0F1A14',
+    backgroundColor: themeColors.tabBarBg,
     borderBottomWidth: 1,
-    borderBottomColor: 'rgba(255, 255, 255, 0.05)',
+    borderBottomColor: borderSubtle,
   },
   tabsScroll: {
     paddingHorizontal: 16,
@@ -2146,39 +1383,39 @@ const styles = StyleSheet.create({
     paddingHorizontal: 14,
     paddingVertical: 8,
     borderRadius: 10,
-    backgroundColor: '#162820',
+    backgroundColor: themeColors.pillInactiveBg,
     borderWidth: 1,
-    borderColor: 'rgba(142, 228, 175, 0.1)',
+    borderColor: borderCard,
   },
   activeQueueTab: {
-    backgroundColor: CampusTheme.colors.primary,
-    borderColor: CampusTheme.colors.primary,
+    backgroundColor: themeColors.primary,
+    borderColor: themeColors.primary,
   },
   queueTabText: {
     fontSize: 13,
     fontWeight: '700',
-    color: CampusTheme.colors.textMuted,
+    color: themeColors.textMuted,
   },
   activeQueueTabText: {
-    color: CampusTheme.colors.background,
+    color: themeColors.pillActiveText,
     fontWeight: '800',
   },
   tabCountBadge: {
-    backgroundColor: '#1E3528',
+    backgroundColor: surfaceChip,
     paddingHorizontal: 6,
     paddingVertical: 2,
     borderRadius: 6,
   },
   activeTabCountBadge: {
-    backgroundColor: '#0D1411',
+    backgroundColor: isDark ? '#0D1411' : 'rgba(255,255,255,0.22)',
   },
   tabCountText: {
     fontSize: 11,
     fontWeight: '800',
-    color: CampusTheme.colors.primary,
+    color: themeColors.primary,
   },
   activeTabCountText: {
-    color: CampusTheme.colors.primary,
+    color: isDark ? themeColors.primary : '#FFFFFF',
   },
   container: {
     flex: 1,
@@ -2197,21 +1434,21 @@ const styles = StyleSheet.create({
   emptyTitle: {
     fontSize: 18,
     fontWeight: '800',
-    color: CampusTheme.colors.text,
+    color: themeColors.text,
     marginTop: 12,
   },
   emptySub: {
     fontSize: 13,
-    color: CampusTheme.colors.textMuted,
+    color: themeColors.textMuted,
     marginTop: 4,
   },
   orderCard: {
-    backgroundColor: '#15251E',
+    backgroundColor: themeColors.card,
     borderRadius: 20,
     padding: 18,
     marginBottom: 16,
     borderWidth: 1,
-    borderColor: 'rgba(142, 228, 175, 0.15)',
+    borderColor: borderCard,
     ...CampusTheme.shadows.card,
   },
   orderTopRow: {
@@ -2229,39 +1466,39 @@ const styles = StyleSheet.create({
   orderNum: {
     fontSize: 18,
     fontWeight: '800',
-    color: CampusTheme.colors.text,
+    color: themeColors.text,
   },
   orderTimeText: {
     fontSize: 11,
-    color: CampusTheme.colors.textMuted,
+    color: themeColors.textMuted,
     fontWeight: '600',
   },
   customerCardBadge: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
-    backgroundColor: 'rgba(142, 228, 175, 0.12)',
+    backgroundColor: themeColors.primaryDim,
     paddingHorizontal: 10,
     paddingVertical: 5,
     borderRadius: 8,
     marginTop: 6,
     alignSelf: 'flex-start',
     borderWidth: 1,
-    borderColor: 'rgba(142, 228, 175, 0.25)',
+    borderColor: themeColors.primaryBorder,
   },
   customerNameText: {
     fontSize: 14,
     fontWeight: '800',
-    color: CampusTheme.colors.text,
+    color: themeColors.text,
   },
   customerIdText: {
     fontSize: 12,
     fontWeight: '700',
-    color: CampusTheme.colors.primary,
+    color: themeColors.primary,
   },
   studentInfo: {
     fontSize: 13,
-    color: CampusTheme.colors.primary,
+    color: themeColors.primary,
     marginTop: 2,
     fontWeight: '600',
   },
@@ -2275,27 +1512,27 @@ const styles = StyleSheet.create({
     borderWidth: 1,
   },
   paymentStatusPaidBadge: {
-    backgroundColor: CampusTheme.colors.primary,
-    borderColor: CampusTheme.colors.primary,
+    backgroundColor: themeColors.primary,
+    borderColor: themeColors.primary,
   },
   paymentStatusCashBadge: {
-    backgroundColor: 'rgba(251, 191, 36, 0.15)',
-    borderColor: '#FBBF24',
+    backgroundColor: themeColors.warningBg,
+    borderColor: themeColors.warning,
   },
   paymentStatusText: {
     fontSize: 10,
     fontWeight: '800',
   },
   paymentStatusPaidText: {
-    color: CampusTheme.colors.background,
+    color: themeColors.pillActiveText,
     fontWeight: '900',
   },
   paymentStatusCashText: {
-    color: '#FDE047',
+    color: isDark ? '#FDE047' : themeColors.warning,
     fontWeight: '800',
   },
   itemsList: {
-    backgroundColor: '#0E1812',
+    backgroundColor: surfaceInner,
     borderRadius: 12,
     padding: 12,
     marginBottom: 12,
@@ -2308,18 +1545,18 @@ const styles = StyleSheet.create({
   itemQty: {
     fontSize: 13,
     fontWeight: '800',
-    color: CampusTheme.colors.primary,
+    color: themeColors.primary,
     width: 26,
   },
   itemName: {
     flex: 1,
     fontSize: 13,
-    color: CampusTheme.colors.text,
+    color: themeColors.text,
     fontWeight: '500',
   },
   itemPrice: {
     fontSize: 13,
-    color: CampusTheme.colors.textMuted,
+    color: themeColors.textMuted,
     fontWeight: '600',
   },
   totalRow: {
@@ -2330,12 +1567,12 @@ const styles = StyleSheet.create({
   totalLabel: {
     fontSize: 14,
     fontWeight: '700',
-    color: CampusTheme.colors.textMuted,
+    color: themeColors.textMuted,
   },
   totalValue: {
     fontSize: 16,
     fontWeight: '800',
-    color: CampusTheme.colors.text,
+    color: themeColors.text,
   },
   orderActions: {
     gap: 8,
@@ -2345,12 +1582,12 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     gap: 8,
-    backgroundColor: CampusTheme.colors.primary,
+    backgroundColor: themeColors.primary,
     borderRadius: 12,
     paddingVertical: 12,
   },
   actionBtnPrimaryText: {
-    color: CampusTheme.colors.background,
+    color: themeColors.pillActiveText,
     fontSize: 13,
     fontWeight: '800',
   },
@@ -2359,12 +1596,12 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     gap: 8,
-    backgroundColor: '#34D399',
+    backgroundColor: '#10B981',
     borderRadius: 12,
     paddingVertical: 12,
   },
   actionBtnReadyText: {
-    color: CampusTheme.colors.background,
+    color: '#FFFFFF',
     fontSize: 13,
     fontWeight: '800',
   },
@@ -2393,14 +1630,14 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     gap: 6,
-    backgroundColor: '#162820',
+    backgroundColor: themeColors.pillInactiveBg,
     borderRadius: 10,
     paddingVertical: 9,
     borderWidth: 1,
-    borderColor: 'rgba(142, 228, 175, 0.25)',
+    borderColor: themeColors.primaryBorder,
   },
   actionBtnOtpSecondaryText: {
-    color: CampusTheme.colors.primary,
+    color: themeColors.primary,
     fontSize: 12,
     fontWeight: '700',
   },
@@ -2423,14 +1660,14 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     gap: 8,
-    backgroundColor: CampusTheme.colors.primary,
+    backgroundColor: themeColors.primary,
     borderRadius: 14,
     paddingVertical: 13,
     paddingHorizontal: 16,
     ...CampusTheme.shadows.button,
   },
   actionBtnOtpText: {
-    color: CampusTheme.colors.background,
+    color: themeColors.pillActiveText,
     fontSize: 13,
     fontWeight: '800',
   },
@@ -2442,24 +1679,24 @@ const styles = StyleSheet.create({
   },
   completedText: {
     fontSize: 12,
-    color: CampusTheme.colors.primary,
+    color: themeColors.primary,
     fontWeight: '600',
   },
   otpModalOverlay: {
     flex: 1,
-    backgroundColor: 'rgba(0, 0, 0, 0.8)',
+    backgroundColor: modalOverlayBg,
     justifyContent: 'center',
     alignItems: 'center',
     padding: 20,
   },
   otpModalCard: {
-    backgroundColor: '#14231B',
+    backgroundColor: themeColors.card,
     borderRadius: 24,
     padding: 24,
     width: '100%',
     maxWidth: 440,
     borderWidth: 1,
-    borderColor: CampusTheme.colors.cardBorder,
+    borderColor: themeColors.cardBorder,
   },
   otpModalTop: {
     flexDirection: 'row',
@@ -2471,32 +1708,32 @@ const styles = StyleSheet.create({
     width: 44,
     height: 44,
     borderRadius: 22,
-    backgroundColor: CampusTheme.colors.primary,
+    backgroundColor: themeColors.primary,
     alignItems: 'center',
     justifyContent: 'center',
   },
   otpModalTitle: {
     fontSize: 20,
     fontWeight: '800',
-    color: CampusTheme.colors.text,
+    color: themeColors.text,
     marginBottom: 6,
   },
   otpModalSubtitle: {
     fontSize: 13,
-    color: CampusTheme.colors.textMuted,
+    color: themeColors.textMuted,
     lineHeight: 18,
     marginBottom: 20,
   },
   otpInput: {
-    backgroundColor: '#0E1712',
+    backgroundColor: themeColors.inputBg,
     borderRadius: 14,
     borderWidth: 1.5,
-    borderColor: CampusTheme.colors.primary,
+    borderColor: themeColors.primary,
     paddingVertical: 14,
     paddingHorizontal: 16,
     fontSize: 20,
     fontWeight: '800',
-    color: CampusTheme.colors.text,
+    color: themeColors.text,
     letterSpacing: 4,
     textAlign: 'center',
     marginBottom: 16,
@@ -2510,14 +1747,14 @@ const styles = StyleSheet.create({
     marginBottom: 16,
   },
   feedbackSuccess: {
-    backgroundColor: 'rgba(52, 211, 153, 0.15)',
+    backgroundColor: themeColors.successBg,
     borderWidth: 1,
-    borderColor: CampusTheme.colors.primary,
+    borderColor: themeColors.primary,
   },
   feedbackError: {
-    backgroundColor: 'rgba(248, 113, 113, 0.15)',
+    backgroundColor: themeColors.dangerBg,
     borderWidth: 1,
-    borderColor: CampusTheme.colors.danger,
+    borderColor: themeColors.danger,
   },
   feedbackText: {
     fontSize: 12,
@@ -2525,22 +1762,22 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   feedbackSuccessText: {
-    color: CampusTheme.colors.primary,
+    color: themeColors.primary,
   },
   feedbackErrorText: {
-    color: CampusTheme.colors.danger,
+    color: themeColors.danger,
   },
   otpModalButtons: {
     gap: 10,
   },
   verifyOtpBtn: {
-    backgroundColor: CampusTheme.colors.primary,
+    backgroundColor: themeColors.primary,
     borderRadius: 14,
     paddingVertical: 14,
     alignItems: 'center',
   },
   verifyOtpBtnText: {
-    color: CampusTheme.colors.background,
+    color: themeColors.pillActiveText,
     fontSize: 14,
     fontWeight: '800',
   },
@@ -2549,7 +1786,7 @@ const styles = StyleSheet.create({
     paddingVertical: 8,
   },
   cancelOtpBtnText: {
-    color: CampusTheme.colors.textMuted,
+    color: themeColors.textMuted,
     fontSize: 13,
     fontWeight: '600',
   },
@@ -2557,12 +1794,12 @@ const styles = StyleSheet.create({
   // MODE SWITCHER BAR
   modeBar: {
     flexDirection: 'row',
-    backgroundColor: '#0E1713',
+    backgroundColor: themeColors.tabBarBg,
     paddingHorizontal: 16,
     paddingVertical: 10,
     gap: 12,
     borderBottomWidth: 1,
-    borderBottomColor: 'rgba(255, 255, 255, 0.06)',
+    borderBottomColor: borderSubtle,
   },
   modeBtn: {
     flex: 1,
@@ -2572,31 +1809,31 @@ const styles = StyleSheet.create({
     gap: 8,
     paddingVertical: 10,
     borderRadius: 10,
-    backgroundColor: '#15251E',
+    backgroundColor: themeColors.pillInactiveBg,
     borderWidth: 1,
-    borderColor: 'rgba(142, 228, 175, 0.18)',
+    borderColor: borderCard,
   },
   activeModeBtn: {
-    backgroundColor: CampusTheme.colors.primary,
-    borderColor: CampusTheme.colors.primary,
+    backgroundColor: themeColors.primary,
+    borderColor: themeColors.primary,
   },
   modeBtnText: {
     fontSize: 13,
     fontWeight: '700',
-    color: CampusTheme.colors.primary,
+    color: themeColors.primary,
   },
   activeModeBtnText: {
-    color: '#0D1411',
+    color: themeColors.pillActiveText,
   },
 
   // MENU CATALOG HEADER
   menuHeaderCard: {
-    backgroundColor: '#121F18',
+    backgroundColor: themeColors.card,
     borderRadius: 16,
     padding: 18,
     marginBottom: 16,
     borderWidth: 1,
-    borderColor: 'rgba(142, 228, 175, 0.15)',
+    borderColor: borderCard,
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'flex-start',
@@ -2610,12 +1847,12 @@ const styles = StyleSheet.create({
   menuHeaderTitle: {
     fontSize: 18,
     fontWeight: '800',
-    color: CampusTheme.colors.text,
+    color: themeColors.text,
     marginBottom: 4,
   },
   menuHeaderSub: {
     fontSize: 12,
-    color: CampusTheme.colors.textMuted,
+    color: themeColors.textMuted,
     lineHeight: 17,
     marginBottom: 12,
   },
@@ -2625,53 +1862,53 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   menuMetricBadge: {
-    backgroundColor: '#1A2E24',
+    backgroundColor: themeColors.pillInactiveBg,
     paddingHorizontal: 10,
     paddingVertical: 5,
     borderRadius: 8,
     borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.08)',
+    borderColor: borderSubtle,
   },
   menuMetricBadgeText: {
     fontSize: 11,
     fontWeight: '700',
-    color: CampusTheme.colors.text,
+    color: themeColors.text,
   },
   inStockMetricBadge: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 5,
-    backgroundColor: 'rgba(52, 211, 153, 0.12)',
-    borderColor: 'rgba(52, 211, 153, 0.3)',
+    backgroundColor: themeColors.successBg,
+    borderColor: isDark ? 'rgba(52, 211, 153, 0.3)' : 'rgba(16, 185, 129, 0.3)',
   },
   inStockMetricText: {
     fontSize: 11,
     fontWeight: '700',
-    color: '#34D399',
+    color: themeColors.success,
   },
   soldOutMetricBadge: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 5,
-    backgroundColor: 'rgba(248, 113, 113, 0.12)',
-    borderColor: 'rgba(248, 113, 113, 0.3)',
+    backgroundColor: themeColors.dangerBg,
+    borderColor: isDark ? 'rgba(248, 113, 113, 0.3)' : 'rgba(239, 68, 68, 0.3)',
   },
   soldOutMetricText: {
     fontSize: 11,
     fontWeight: '700',
-    color: '#F87171',
+    color: themeColors.danger,
   },
   addDishBtn: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
-    backgroundColor: CampusTheme.colors.primary,
+    backgroundColor: themeColors.primary,
     paddingHorizontal: 14,
     paddingVertical: 10,
     borderRadius: 10,
   },
   addDishBtnText: {
-    color: '#0D1411',
+    color: themeColors.pillActiveText,
     fontWeight: '800',
     fontSize: 13,
   },
@@ -2680,10 +1917,10 @@ const styles = StyleSheet.create({
   menuSearchContainer: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#121F18',
+    backgroundColor: themeColors.card,
     borderRadius: 12,
     borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.08)',
+    borderColor: themeColors.cardBorder,
     paddingHorizontal: 14,
     paddingVertical: 10,
     gap: 10,
@@ -2692,7 +1929,7 @@ const styles = StyleSheet.create({
   menuSearchInput: {
     flex: 1,
     fontSize: 14,
-    color: CampusTheme.colors.text,
+    color: themeColors.text,
   },
   categoryPillsScroll: {
     gap: 8,
@@ -2702,21 +1939,21 @@ const styles = StyleSheet.create({
     paddingHorizontal: 14,
     paddingVertical: 7,
     borderRadius: 20,
-    backgroundColor: '#13211A',
+    backgroundColor: themeColors.pillInactiveBg,
     borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.08)',
+    borderColor: borderSubtle,
   },
   activeCategoryPill: {
-    backgroundColor: CampusTheme.colors.primary,
-    borderColor: CampusTheme.colors.primary,
+    backgroundColor: themeColors.primary,
+    borderColor: themeColors.primary,
   },
   categoryPillText: {
     fontSize: 12,
     fontWeight: '600',
-    color: CampusTheme.colors.textMuted,
+    color: themeColors.textMuted,
   },
   activeCategoryPillText: {
-    color: '#0D1411',
+    color: themeColors.pillActiveText,
     fontWeight: '700',
   },
 
@@ -2726,15 +1963,15 @@ const styles = StyleSheet.create({
     paddingBottom: 20,
   },
   dishCard: {
-    backgroundColor: '#121E19',
+    backgroundColor: themeColors.card,
     borderRadius: 14,
     padding: 16,
     borderWidth: 1,
-    borderColor: 'rgba(142, 228, 175, 0.12)',
+    borderColor: borderCard,
   },
   dishCardSoldOut: {
     opacity: 0.65,
-    borderColor: 'rgba(248, 113, 113, 0.25)',
+    borderColor: 'rgba(248, 113, 113, 0.35)',
   },
   dishTopRow: {
     flexDirection: 'row',
@@ -2745,13 +1982,13 @@ const styles = StyleSheet.create({
     width: 80,
     height: 80,
     borderRadius: 12,
-    backgroundColor: '#1A2A22',
+    backgroundColor: surfaceChip,
   },
   dishThumbPlaceholder: {
     width: 80,
     height: 80,
     borderRadius: 12,
-    backgroundColor: '#1A2A22',
+    backgroundColor: surfaceChip,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -2773,10 +2010,10 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   vegBadgeVeg: {
-    borderColor: '#34D399',
+    borderColor: themeColors.success,
   },
   vegBadgeNonVeg: {
-    borderColor: '#F87171',
+    borderColor: themeColors.danger,
   },
   vegDot: {
     width: 7,
@@ -2784,32 +2021,32 @@ const styles = StyleSheet.create({
     borderRadius: 3.5,
   },
   vegDotVeg: {
-    backgroundColor: '#34D399',
+    backgroundColor: themeColors.success,
   },
   vegDotNonVeg: {
-    backgroundColor: '#F87171',
+    backgroundColor: themeColors.danger,
   },
   dishName: {
     fontSize: 16,
     fontWeight: '800',
-    color: CampusTheme.colors.text,
+    color: themeColors.text,
     flex: 1,
   },
   dishCategoryMeta: {
     fontSize: 11,
-    color: CampusTheme.colors.textDim,
+    color: themeColors.textDim,
     marginBottom: 4,
   },
   dishDesc: {
     fontSize: 12,
-    color: CampusTheme.colors.textMuted,
+    color: themeColors.textMuted,
     lineHeight: 16,
     marginBottom: 6,
   },
   dishPriceText: {
     fontSize: 16,
     fontWeight: '900',
-    color: CampusTheme.colors.primary,
+    color: themeColors.primary,
   },
 
   // DISH CONTROLS
@@ -2819,7 +2056,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     paddingTop: 12,
     borderTopWidth: 1,
-    borderTopColor: 'rgba(255, 255, 255, 0.06)',
+    borderTopColor: borderSubtle,
   },
   stockToggleBtn: {
     flexDirection: 'row',
@@ -2830,14 +2067,14 @@ const styles = StyleSheet.create({
     borderRadius: 8,
   },
   stockToggleInStock: {
-    backgroundColor: 'rgba(52, 211, 153, 0.15)',
+    backgroundColor: themeColors.successBg,
     borderWidth: 1,
-    borderColor: 'rgba(52, 211, 153, 0.3)',
+    borderColor: isDark ? 'rgba(52, 211, 153, 0.3)' : 'rgba(16, 185, 129, 0.3)',
   },
   stockToggleSoldOut: {
-    backgroundColor: 'rgba(248, 113, 113, 0.15)',
+    backgroundColor: themeColors.dangerBg,
     borderWidth: 1,
-    borderColor: 'rgba(248, 113, 113, 0.3)',
+    borderColor: isDark ? 'rgba(248, 113, 113, 0.3)' : 'rgba(239, 68, 68, 0.3)',
   },
   stockToggleBtnText: {
     fontSize: 11,
@@ -2845,10 +2082,10 @@ const styles = StyleSheet.create({
     letterSpacing: 0.5,
   },
   stockInText: {
-    color: '#34D399',
+    color: themeColors.success,
   },
   stockOutText: {
-    color: '#F87171',
+    color: themeColors.danger,
   },
   dishActionButtons: {
     flexDirection: 'row',
@@ -2859,20 +2096,20 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 4,
-    backgroundColor: '#192C23',
+    backgroundColor: themeColors.pillInactiveBg,
     paddingHorizontal: 12,
     paddingVertical: 7,
     borderRadius: 8,
     borderWidth: 1,
-    borderColor: 'rgba(142, 228, 175, 0.2)',
+    borderColor: themeColors.primaryBorder,
   },
   dishEditBtnText: {
-    color: CampusTheme.colors.primary,
+    color: themeColors.primary,
     fontSize: 12,
     fontWeight: '700',
   },
   dishDeleteBtn: {
-    backgroundColor: 'rgba(248, 113, 113, 0.12)',
+    backgroundColor: themeColors.dangerBg,
     padding: 7,
     borderRadius: 8,
   },
@@ -2880,7 +2117,7 @@ const styles = StyleSheet.create({
   // MODAL STYLES FOR DISH ADD/EDIT
   modalOverlay: {
     flex: 1,
-    backgroundColor: 'rgba(0, 0, 0, 0.75)',
+    backgroundColor: modalOverlayBg,
     justifyContent: 'center',
     alignItems: 'center',
     padding: 20,
@@ -2888,10 +2125,10 @@ const styles = StyleSheet.create({
   modalCard: {
     width: '100%',
     maxWidth: 480,
-    backgroundColor: '#121F18',
+    backgroundColor: themeColors.card,
     borderRadius: 18,
     borderWidth: 1,
-    borderColor: 'rgba(142, 228, 175, 0.2)',
+    borderColor: themeColors.primaryBorder,
     padding: 22,
   },
   modalTop: {
@@ -2903,23 +2140,23 @@ const styles = StyleSheet.create({
   modalHeading: {
     fontSize: 17,
     fontWeight: '800',
-    color: CampusTheme.colors.text,
+    color: themeColors.text,
   },
   inputLabel: {
     fontSize: 12,
     fontWeight: '700',
-    color: CampusTheme.colors.textMuted,
+    color: themeColors.textMuted,
     marginBottom: 6,
     marginTop: 8,
   },
   textInput: {
-    backgroundColor: '#0A120E',
+    backgroundColor: themeColors.inputBg,
     borderWidth: 1,
-    borderColor: 'rgba(142, 228, 175, 0.15)',
+    borderColor: themeColors.inputBorder,
     borderRadius: 10,
     paddingHorizontal: 14,
     paddingVertical: 10,
-    color: CampusTheme.colors.text,
+    color: themeColors.text,
     fontSize: 14,
   },
   formRow: {
@@ -2934,15 +2171,15 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 5,
-    backgroundColor: '#1A2C23',
+    backgroundColor: surfaceChip,
     paddingHorizontal: 10,
     paddingVertical: 6,
     borderRadius: 8,
     borderWidth: 1,
-    borderColor: 'rgba(142, 228, 175, 0.2)',
+    borderColor: themeColors.primaryBorder,
   },
   presetChipText: {
-    color: CampusTheme.colors.primary,
+    color: themeColors.primary,
     fontSize: 11,
     fontWeight: '700',
   },
@@ -2951,24 +2188,24 @@ const styles = StyleSheet.create({
     paddingBottom: 8,
   },
   catSelectChip: {
-    backgroundColor: '#0A120E',
+    backgroundColor: surfaceDeep,
     paddingHorizontal: 12,
     paddingVertical: 7,
     borderRadius: 8,
     borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.08)',
+    borderColor: borderSubtle,
   },
   catSelectChipActive: {
-    backgroundColor: CampusTheme.colors.primary,
-    borderColor: CampusTheme.colors.primary,
+    backgroundColor: themeColors.primary,
+    borderColor: themeColors.primary,
   },
   catSelectChipText: {
-    color: CampusTheme.colors.textMuted,
+    color: themeColors.textMuted,
     fontSize: 12,
     fontWeight: '600',
   },
   catSelectChipTextActive: {
-    color: '#0D1411',
+    color: themeColors.pillActiveText,
     fontWeight: '800',
   },
   vegToggleRow: {
@@ -2978,46 +2215,46 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 8,
-    backgroundColor: '#0A120E',
+    backgroundColor: surfaceDeep,
     paddingHorizontal: 14,
     paddingVertical: 9,
     borderRadius: 8,
     borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.08)',
+    borderColor: borderSubtle,
     alignSelf: 'flex-start',
   },
   vegToggleBtnActive: {
-    borderColor: 'rgba(52, 211, 153, 0.4)',
+    borderColor: themeColors.primaryBorder,
   },
   vegToggleText: {
     fontSize: 13,
     fontWeight: '700',
-    color: CampusTheme.colors.text,
+    color: themeColors.text,
   },
   saveDishBtn: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
     gap: 8,
-    backgroundColor: CampusTheme.colors.primary,
+    backgroundColor: themeColors.primary,
     paddingVertical: 13,
     borderRadius: 12,
     marginTop: 18,
   },
   saveDishBtnText: {
-    color: '#0D1411',
+    color: themeColors.pillActiveText,
     fontSize: 14,
     fontWeight: '800',
   },
 
   // BANK & PAYOUT STYLES
   bankHeaderCard: {
-    backgroundColor: '#121F18',
+    backgroundColor: themeColors.card,
     borderRadius: 20,
     padding: 20,
     marginBottom: 16,
     borderWidth: 1,
-    borderColor: 'rgba(142, 228, 175, 0.18)',
+    borderColor: borderCard,
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
@@ -3031,11 +2268,11 @@ const styles = StyleSheet.create({
   bankHeaderTitle: {
     fontSize: 18,
     fontWeight: '800',
-    color: CampusTheme.colors.text,
+    color: themeColors.text,
   },
   bankHeaderSub: {
     fontSize: 12,
-    color: CampusTheme.colors.textMuted,
+    color: themeColors.textMuted,
     marginTop: 3,
     lineHeight: 18,
   },
@@ -3043,13 +2280,13 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 8,
-    backgroundColor: CampusTheme.colors.primary,
+    backgroundColor: themeColors.primary,
     paddingHorizontal: 16,
     paddingVertical: 10,
     borderRadius: 12,
   },
   updateBankBtnText: {
-    color: '#0D1411',
+    color: themeColors.pillActiveText,
     fontWeight: '800',
     fontSize: 13,
   },
@@ -3057,27 +2294,27 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 10,
-    backgroundColor: 'rgba(52, 211, 153, 0.15)',
+    backgroundColor: themeColors.successBg,
     borderWidth: 1,
-    borderColor: 'rgba(52, 211, 153, 0.4)',
+    borderColor: themeColors.primaryBorder,
     paddingHorizontal: 16,
     paddingVertical: 12,
     borderRadius: 12,
     marginBottom: 16,
   },
   bankToastText: {
-    color: '#34D399',
+    color: themeColors.success,
     fontSize: 13,
     fontWeight: '700',
     flex: 1,
   },
   bankHeroCard: {
-    backgroundColor: '#15251E',
+    backgroundColor: themeColors.card,
     borderRadius: 20,
     padding: 22,
     marginBottom: 16,
     borderWidth: 1,
-    borderColor: 'rgba(142, 228, 175, 0.25)',
+    borderColor: themeColors.primaryBorder,
     ...CampusTheme.shadows.card,
   },
   bankHeroTop: {
@@ -3095,20 +2332,20 @@ const styles = StyleSheet.create({
     width: 44,
     height: 44,
     borderRadius: 22,
-    backgroundColor: '#1E3528',
+    backgroundColor: themeColors.pillInactiveBg,
     borderWidth: 1,
-    borderColor: CampusTheme.colors.primary,
+    borderColor: themeColors.primary,
     justifyContent: 'center',
     alignItems: 'center',
   },
   bankHeroName: {
     fontSize: 17,
     fontWeight: '800',
-    color: CampusTheme.colors.text,
+    color: themeColors.text,
   },
   bankHeroType: {
     fontSize: 11,
-    color: CampusTheme.colors.textMuted,
+    color: themeColors.textMuted,
     fontWeight: '600',
     marginTop: 2,
   },
@@ -3116,20 +2353,20 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 4,
-    backgroundColor: 'rgba(52, 211, 153, 0.18)',
+    backgroundColor: themeColors.successBg,
     paddingHorizontal: 10,
     paddingVertical: 4,
     borderRadius: 20,
     borderWidth: 1,
-    borderColor: 'rgba(52, 211, 153, 0.3)',
+    borderColor: isDark ? 'rgba(52, 211, 153, 0.3)' : 'rgba(16, 185, 129, 0.3)',
   },
   verifiedPillText: {
-    color: '#34D399',
+    color: themeColors.success,
     fontSize: 11,
     fontWeight: '800',
   },
   bankDetailsGrid: {
-    backgroundColor: '#0D1712',
+    backgroundColor: surfaceInner,
     borderRadius: 14,
     padding: 16,
     marginBottom: 16,
@@ -3144,12 +2381,12 @@ const styles = StyleSheet.create({
   bankDetailLabel: {
     fontSize: 12,
     fontWeight: '600',
-    color: CampusTheme.colors.textMuted,
+    color: themeColors.textMuted,
   },
   bankDetailVal: {
     fontSize: 13,
     fontWeight: '700',
-    color: CampusTheme.colors.text,
+    color: themeColors.text,
   },
   accountNumberRow: {
     flexDirection: 'row',
@@ -3159,14 +2396,14 @@ const styles = StyleSheet.create({
   accountNumberText: {
     fontSize: 14,
     fontWeight: '800',
-    color: CampusTheme.colors.primary,
+    color: themeColors.primary,
     letterSpacing: 1,
   },
   revealBtn: {
     padding: 4,
   },
   bankVpaHighlight: {
-    color: CampusTheme.colors.primary,
+    color: themeColors.primary,
     fontWeight: '800',
     fontSize: 13,
   },
@@ -3178,27 +2415,27 @@ const styles = StyleSheet.create({
     gap: 10,
     paddingTop: 12,
     borderTopWidth: 1,
-    borderTopColor: 'rgba(255, 255, 255, 0.06)',
+    borderTopColor: borderSubtle,
   },
   changeBankBtn: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
-    backgroundColor: '#1E3528',
+    backgroundColor: themeColors.pillInactiveBg,
     paddingHorizontal: 14,
     paddingVertical: 9,
     borderRadius: 10,
     borderWidth: 1,
-    borderColor: 'rgba(142, 228, 175, 0.3)',
+    borderColor: themeColors.primaryBorder,
   },
   changeBankBtnText: {
-    color: CampusTheme.colors.primary,
+    color: themeColors.primary,
     fontSize: 12,
     fontWeight: '800',
   },
   syncMetaText: {
     fontSize: 11,
-    color: CampusTheme.colors.textMuted,
+    color: themeColors.textMuted,
     fontWeight: '600',
   },
   payoutMetricsRow: {
@@ -3210,36 +2447,36 @@ const styles = StyleSheet.create({
   payoutMetricCard: {
     flex: 1,
     minWidth: 140,
-    backgroundColor: '#121F18',
+    backgroundColor: themeColors.card,
     borderRadius: 14,
     padding: 14,
     borderWidth: 1,
-    borderColor: 'rgba(142, 228, 175, 0.12)',
+    borderColor: borderCard,
   },
   payoutMetricLabel: {
     fontSize: 11,
-    color: CampusTheme.colors.textMuted,
+    color: themeColors.textMuted,
     fontWeight: '700',
     marginBottom: 6,
   },
   payoutMetricValue: {
     fontSize: 18,
     fontWeight: '800',
-    color: CampusTheme.colors.text,
+    color: themeColors.text,
   },
   payoutMetricSub: {
     fontSize: 10,
-    color: CampusTheme.colors.primary,
+    color: themeColors.primary,
     fontWeight: '600',
     marginTop: 4,
   },
   guideCard: {
-    backgroundColor: '#121F18',
+    backgroundColor: themeColors.card,
     borderRadius: 18,
     padding: 18,
     marginBottom: 16,
     borderWidth: 1,
-    borderColor: 'rgba(142, 228, 175, 0.15)',
+    borderColor: borderCard,
   },
   guideHeader: {
     flexDirection: 'row',
@@ -3250,15 +2487,15 @@ const styles = StyleSheet.create({
   guideTitle: {
     fontSize: 15,
     fontWeight: '800',
-    color: CampusTheme.colors.text,
+    color: themeColors.text,
   },
   guideOptionBox: {
-    backgroundColor: '#0A120E',
+    backgroundColor: surfaceDeep,
     borderRadius: 12,
     padding: 14,
     marginBottom: 10,
     borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.06)',
+    borderColor: borderSubtle,
   },
   guideOptionHeader: {
     flexDirection: 'row',
@@ -3269,10 +2506,10 @@ const styles = StyleSheet.create({
   guideOptionTitle: {
     fontSize: 13,
     fontWeight: '800',
-    color: CampusTheme.colors.text,
+    color: themeColors.text,
   },
   guideOptionBadge: {
-    backgroundColor: 'rgba(52, 211, 153, 0.2)',
+    backgroundColor: themeColors.successBg,
     paddingHorizontal: 6,
     paddingVertical: 2,
     borderRadius: 4,
@@ -3280,11 +2517,11 @@ const styles = StyleSheet.create({
   guideOptionBadgeText: {
     fontSize: 10,
     fontWeight: '800',
-    color: '#34D399',
+    color: themeColors.success,
   },
   guideOptionText: {
     fontSize: 12,
-    color: CampusTheme.colors.textMuted,
+    color: themeColors.textMuted,
     lineHeight: 18,
   },
   stepsList: {
@@ -3300,8 +2537,8 @@ const styles = StyleSheet.create({
     width: 20,
     height: 20,
     borderRadius: 10,
-    backgroundColor: '#1E3528',
-    color: CampusTheme.colors.primary,
+    backgroundColor: themeColors.pillInactiveBg,
+    color: themeColors.primary,
     textAlign: 'center',
     lineHeight: 20,
     fontSize: 11,
@@ -3309,7 +2546,7 @@ const styles = StyleSheet.create({
   },
   stepText: {
     fontSize: 12,
-    color: CampusTheme.colors.textMuted,
+    color: themeColors.textMuted,
     flex: 1,
     lineHeight: 18,
   },
@@ -3317,12 +2554,12 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    backgroundColor: '#0A120E',
+    backgroundColor: surfaceDeep,
     padding: 12,
     borderRadius: 10,
     marginBottom: 8,
     borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.05)',
+    borderColor: borderSubtle,
   },
   settlementLogLeft: {
     gap: 2,
@@ -3330,11 +2567,11 @@ const styles = StyleSheet.create({
   settlementOrderNum: {
     fontSize: 13,
     fontWeight: '700',
-    color: CampusTheme.colors.text,
+    color: themeColors.text,
   },
   settlementUtr: {
     fontSize: 11,
-    color: CampusTheme.colors.textDim,
+    color: themeColors.textDim,
   },
   settlementLogRight: {
     alignItems: 'flex-end',
@@ -3343,36 +2580,36 @@ const styles = StyleSheet.create({
   settlementAmount: {
     fontSize: 13,
     fontWeight: '800',
-    color: '#34D399',
+    color: themeColors.success,
   },
   settlementStatusBadge: {
     fontSize: 10,
     fontWeight: '700',
-    color: CampusTheme.colors.primary,
+    color: themeColors.primary,
   },
   bankPresetScroll: {
     gap: 8,
     paddingBottom: 6,
   },
   bankPresetChip: {
-    backgroundColor: '#1A2C23',
+    backgroundColor: surfaceChip,
     paddingHorizontal: 12,
     paddingVertical: 7,
     borderRadius: 8,
     borderWidth: 1,
-    borderColor: 'rgba(142, 228, 175, 0.2)',
+    borderColor: themeColors.primaryBorder,
   },
   bankPresetChipActive: {
-    backgroundColor: CampusTheme.colors.primary,
-    borderColor: CampusTheme.colors.primary,
+    backgroundColor: themeColors.primary,
+    borderColor: themeColors.primary,
   },
   bankPresetChipText: {
-    color: CampusTheme.colors.text,
+    color: themeColors.text,
     fontSize: 12,
     fontWeight: '700',
   },
   bankPresetChipTextActive: {
-    color: '#0D1411',
+    color: themeColors.pillActiveText,
     fontWeight: '800',
   },
   providerToggleRow: {
@@ -3382,40 +2619,40 @@ const styles = StyleSheet.create({
     marginTop: 6,
   },
   providerChip: {
-    backgroundColor: '#0A120E',
+    backgroundColor: surfaceDeep,
     paddingHorizontal: 10,
     paddingVertical: 7,
     borderRadius: 8,
     borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.08)',
+    borderColor: borderSubtle,
   },
   providerChipActive: {
-    backgroundColor: '#1E3528',
-    borderColor: CampusTheme.colors.primary,
+    backgroundColor: themeColors.pillInactiveBg,
+    borderColor: themeColors.primary,
   },
   providerChipText: {
     fontSize: 11,
-    color: CampusTheme.colors.textMuted,
+    color: themeColors.textMuted,
     fontWeight: '700',
   },
   providerChipTextActive: {
-    color: CampusTheme.colors.primary,
+    color: themeColors.primary,
     fontWeight: '800',
   },
   pennyNoticeBox: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 8,
-    backgroundColor: 'rgba(142, 228, 175, 0.08)',
+    backgroundColor: themeColors.primaryDim,
     borderRadius: 10,
     padding: 10,
     marginTop: 12,
     borderWidth: 1,
-    borderColor: 'rgba(142, 228, 175, 0.2)',
+    borderColor: themeColors.primaryBorder,
   },
   pennyNoticeText: {
     fontSize: 11,
-    color: CampusTheme.colors.textMuted,
+    color: themeColors.textMuted,
     flex: 1,
     lineHeight: 16,
   },
@@ -3425,36 +2662,36 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 5,
-    backgroundColor: '#131F19',
+    backgroundColor: themeColors.pillInactiveBg,
     paddingHorizontal: 9,
     paddingVertical: 6,
     borderRadius: 8,
     borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.08)',
+    borderColor: borderSubtle,
   },
   soundToggleBtnActive: {
-    backgroundColor: 'rgba(16, 185, 129, 0.12)',
+    backgroundColor: themeColors.successBg,
     borderColor: 'rgba(16, 185, 129, 0.35)',
   },
   soundToggleBtnMuted: {
-    backgroundColor: 'rgba(255, 255, 255, 0.04)',
-    borderColor: 'rgba(255, 255, 255, 0.08)',
+    backgroundColor: themeColors.pillInactiveBg,
+    borderColor: borderSubtle,
   },
   soundToggleText: {
     fontSize: 11,
     fontWeight: '700',
-    color: CampusTheme.colors.textMuted,
+    color: themeColors.textMuted,
   },
   soundToggleTextActive: {
     color: '#10B981',
   },
   soundTestBtn: {
-    backgroundColor: '#131F19',
+    backgroundColor: themeColors.pillInactiveBg,
     paddingHorizontal: 8,
     paddingVertical: 6,
     borderRadius: 8,
     borderWidth: 1,
-    borderColor: 'rgba(142, 228, 175, 0.2)',
+    borderColor: themeColors.primaryBorder,
     justifyContent: 'center',
     alignItems: 'center',
   },
@@ -3561,8 +2798,8 @@ const styles = StyleSheet.create({
 
   // Attention Badges for New Orders Tab
   queueTabAttention: {
-    borderColor: 'rgba(52, 211, 153, 0.5)',
-    backgroundColor: 'rgba(52, 211, 153, 0.08)',
+    borderColor: isDark ? 'rgba(52, 211, 153, 0.5)' : 'rgba(16, 185, 129, 0.5)',
+    backgroundColor: isDark ? 'rgba(52, 211, 153, 0.08)' : 'rgba(16, 185, 129, 0.1)',
   },
   tabCountBadgeAttention: {
     backgroundColor: '#34D399',
@@ -3571,5 +2808,6 @@ const styles = StyleSheet.create({
     color: '#0D1411',
     fontWeight: '900',
   },
-});
+  });
+};
 

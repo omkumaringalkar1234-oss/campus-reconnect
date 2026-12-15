@@ -1,5 +1,5 @@
 import { Ionicons } from '@expo/vector-icons';
-import React, { useState, useMemo } from 'react';
+import { useMemo, useState } from 'react';
 import {
   Modal,
   Pressable,
@@ -9,24 +9,15 @@ import {
   View,
 } from 'react-native';
 
-import { Glass } from '@/constants/glass-theme';
+import { GlassTheme } from '@/constants/glass-theme';
+import { useAppTheme } from '@/context/theme-context';
 import {
   ACADEMIC_EVENTS,
-  HOLIDAYS_LIST,
-  CalendarEvent,
-  HolidayItem,
   EventCategory,
   formatEventDateRange,
   getDaysUntil,
+  HOLIDAYS_LIST
 } from '@/services/calendar-data';
-import {
-  GlassBadge,
-  GlassCard,
-  GlassDivider,
-  GlassPill,
-  GlassSectionHeader,
-  GlassView,
-} from './ui/glass-components';
 
 interface AcademicCalendarModalProps {
   visible: boolean;
@@ -34,6 +25,8 @@ interface AcademicCalendarModalProps {
 }
 
 export function AcademicCalendarModal({ visible, onClose }: AcademicCalendarModalProps) {
+  const { glass } = useAppTheme();
+  const styles = useMemo(() => createStyles(glass), [glass]);
   const [activeTab, setActiveTab] = useState<'calendar' | 'holidays'>('calendar');
   const [selectedCategory, setSelectedCategory] = useState<EventCategory | 'all'>('all');
 
@@ -67,13 +60,13 @@ export function AcademicCalendarModal({ visible, onClose }: AcademicCalendarModa
           <View style={styles.headerRow}>
             <View>
               <View style={styles.titleRow}>
-                <Ionicons name="calendar" size={22} color={Glass.purple} />
+                <Ionicons name="calendar" size={22} color={glass.purple} />
                 <Text style={styles.titleText}>Academic Almanac</Text>
               </View>
               <Text style={styles.subtitleText}>RSCOE Tathawade · A.Y. 2026–2027</Text>
             </View>
             <Pressable onPress={onClose} style={styles.closeBtn}>
-              <Ionicons name="close" size={20} color={Glass.text} />
+              <Ionicons name="close" size={20} color={glass.text} />
             </Pressable>
           </View>
 
@@ -89,7 +82,7 @@ export function AcademicCalendarModal({ visible, onClose }: AcademicCalendarModa
               <Ionicons
                 name="calendar-outline"
                 size={16}
-                color={activeTab === 'calendar' ? Glass.purpleBright : Glass.textMuted}
+                color={activeTab === 'calendar' ? glass.purpleBright : glass.textMuted}
               />
               <Text
                 style={[
@@ -111,12 +104,12 @@ export function AcademicCalendarModal({ visible, onClose }: AcademicCalendarModa
               <Ionicons
                 name="airplane-outline"
                 size={16}
-                color={activeTab === 'holidays' ? Glass.tealBright : Glass.textMuted}
+                color={activeTab === 'holidays' ? glass.tealBright : glass.textMuted}
               />
               <Text
                 style={[
                   styles.segmentBtnText,
-                  activeTab === 'holidays' && { color: Glass.tealBright, fontWeight: '700' },
+                  activeTab === 'holidays' && { color: glass.tealBright, fontWeight: '700' },
                 ]}
               >
                 Holidays List
@@ -128,7 +121,7 @@ export function AcademicCalendarModal({ visible, onClose }: AcademicCalendarModa
           {nextEvent && activeTab === 'calendar' && (
             <View style={styles.nextEventBanner}>
               <View style={styles.nextEventIconBox}>
-                <Ionicons name="flag-outline" size={20} color={Glass.gold} />
+                <Ionicons name="flag-outline" size={20} color={glass.gold} />
               </View>
               <View style={{ flex: 1 }}>
                 <Text style={styles.nextEventLabel}>UPCOMING MILESTONE</Text>
@@ -162,7 +155,7 @@ export function AcademicCalendarModal({ visible, onClose }: AcademicCalendarModa
                         <Ionicons
                           name={c.icon as any}
                           size={14}
-                          color={isSelected ? Glass.purpleBright : Glass.textSub}
+                          color={isSelected ? glass.purpleBright : glass.textSub}
                         />
                         <Text
                           style={[
@@ -185,17 +178,17 @@ export function AcademicCalendarModal({ visible, onClose }: AcademicCalendarModa
                   const isPast = daysLeft < 0;
                   const isNear = daysLeft >= 0 && daysLeft <= 14;
 
-                  let badgeColor = Glass.purpleDim;
-                  let badgeText = Glass.purple;
+                  let badgeColor = glass.purpleDim;
+                  let badgeText = glass.purple;
                   if (event.category === 'exam') {
                     badgeColor = 'rgba(255, 75, 166, 0.15)';
-                    badgeText = Glass.purplePink;
+                    badgeText = glass.purplePink;
                   } else if (event.category === 'holiday') {
-                    badgeColor = Glass.tealDim;
-                    badgeText = Glass.teal;
+                    badgeColor = glass.tealDim;
+                    badgeText = glass.teal;
                   } else if (event.category === 'event') {
-                    badgeColor = Glass.goldDim;
-                    badgeText = Glass.gold;
+                    badgeColor = glass.goldDim;
+                    badgeText = glass.gold;
                   }
 
                   return (
@@ -216,7 +209,7 @@ export function AcademicCalendarModal({ visible, onClose }: AcademicCalendarModa
                         {isPast ? (
                           <Text style={styles.passedText}>Concluded</Text>
                         ) : (
-                          <Text style={[styles.countdownText, isNear && { color: Glass.gold }]}>
+                          <Text style={[styles.countdownText, isNear && { color: glass.gold }]}>
                             {daysLeft === 0 ? 'Today' : `in ${daysLeft}d`}
                           </Text>
                         )}
@@ -228,7 +221,7 @@ export function AcademicCalendarModal({ visible, onClose }: AcademicCalendarModa
                       )}
 
                       <View style={styles.eventCardFooter}>
-                        <Ionicons name="time-outline" size={14} color={Glass.textMuted} />
+                        <Ionicons name="time-outline" size={14} color={glass.textMuted} />
                         <Text style={styles.eventCardFooterDate}>
                           {formatEventDateRange(event.start, event.end)}
                         </Text>
@@ -242,7 +235,7 @@ export function AcademicCalendarModal({ visible, onClose }: AcademicCalendarModa
             /* Holidays List */
             <ScrollView style={styles.bodyScroll} contentContainerStyle={{ paddingBottom: 40 }}>
               <View style={styles.holidaysHeaderBox}>
-                <Ionicons name="information-circle-outline" size={18} color={Glass.teal} />
+                <Ionicons name="information-circle-outline" size={18} color={glass.teal} />
                 <Text style={styles.holidaysHeaderNote}>
                   Official Maharashtra Government & RSCOE autonomous declared holidays for 2026–2027.
                 </Text>
@@ -300,18 +293,18 @@ export function AcademicCalendarModal({ visible, onClose }: AcademicCalendarModa
   );
 }
 
-const styles = StyleSheet.create({
+const createStyles = (glass: GlassTheme) => StyleSheet.create({
   backdrop: {
     flex: 1,
-    backgroundColor: 'rgba(0, 0, 0, 0.75)',
+    backgroundColor: glass.bgModal,
     justifyContent: 'flex-end',
   },
   sheetContainer: {
-    backgroundColor: '#0F0318',
+    backgroundColor: glass.bgElevated,
     borderTopLeftRadius: 28,
     borderTopRightRadius: 28,
     borderWidth: 1,
-    borderColor: 'rgba(196,170,255,0.25)',
+    borderColor: glass.borderPurple,
     maxHeight: '90%',
     minHeight: '75%',
     paddingTop: 18,
@@ -331,30 +324,30 @@ const styles = StyleSheet.create({
   titleText: {
     fontSize: 20,
     fontWeight: '700',
-    color: Glass.text,
+    color: glass.text,
     fontFamily: 'SpaceGrotesk_700Bold',
   },
   subtitleText: {
     fontSize: 12,
-    color: Glass.textMuted,
+    color: glass.textMuted,
     marginTop: 2,
   },
   closeBtn: {
     width: 36,
     height: 36,
     borderRadius: 18,
-    backgroundColor: 'rgba(255, 255, 255, 0.08)',
+    backgroundColor: glass.bgLayer,
     alignItems: 'center',
     justifyContent: 'center',
   },
   segmentRow: {
     flexDirection: 'row',
-    backgroundColor: 'rgba(255, 255, 255, 0.05)',
+    backgroundColor: glass.bgLayer,
     borderRadius: 14,
     padding: 4,
     marginBottom: 12,
     borderWidth: 1,
-    borderColor: Glass.border,
+    borderColor: glass.border,
   },
   segmentBtn: {
     flex: 1,
@@ -366,25 +359,25 @@ const styles = StyleSheet.create({
     borderRadius: 10,
   },
   segmentBtnActive: {
-    backgroundColor: 'rgba(196, 170, 255, 0.16)',
-    borderColor: 'rgba(196, 170, 255, 0.35)',
+    backgroundColor: glass.purpleDim,
+    borderColor: glass.borderPurple,
     borderWidth: 1,
   },
   segmentBtnText: {
     fontSize: 13,
     fontWeight: '600',
-    color: Glass.textMuted,
+    color: glass.textMuted,
   },
   segmentBtnTextActive: {
-    color: Glass.purpleBright,
+    color: glass.purpleBright,
     fontWeight: '700',
   },
   nextEventBanner: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: 'rgba(255, 184, 75, 0.08)',
+    backgroundColor: glass.goldDim,
     borderWidth: 1,
-    borderColor: 'rgba(255, 184, 75, 0.3)',
+    borderColor: glass.warningBorder,
     borderRadius: 16,
     padding: 12,
     marginBottom: 14,
@@ -394,25 +387,25 @@ const styles = StyleSheet.create({
     width: 40,
     height: 40,
     borderRadius: 12,
-    backgroundColor: 'rgba(255, 184, 75, 0.15)',
+    backgroundColor: glass.goldDim,
     alignItems: 'center',
     justifyContent: 'center',
   },
   nextEventLabel: {
     fontSize: 10,
     fontWeight: '800',
-    color: Glass.gold,
+    color: glass.gold,
     letterSpacing: 0.8,
   },
   nextEventTitle: {
     fontSize: 14,
     fontWeight: '700',
-    color: Glass.text,
+    color: glass.text,
     marginTop: 1,
   },
   nextEventDate: {
     fontSize: 12,
-    color: Glass.textSub,
+    color: glass.textSub,
     marginTop: 2,
   },
   filterContainer: {
@@ -428,37 +421,37 @@ const styles = StyleSheet.create({
     paddingVertical: 7,
     paddingHorizontal: 12,
     borderRadius: 20,
-    backgroundColor: 'rgba(255, 255, 255, 0.05)',
+    backgroundColor: glass.bgLayer,
     borderWidth: 1,
-    borderColor: Glass.border,
+    borderColor: glass.border,
   },
   catPillSelected: {
-    backgroundColor: Glass.purpleDim,
-    borderColor: Glass.purple,
+    backgroundColor: glass.purpleDim,
+    borderColor: glass.purple,
   },
   catPillText: {
     fontSize: 12,
-    color: Glass.textSub,
+    color: glass.textSub,
     fontWeight: '500',
   },
   catPillTextSelected: {
-    color: Glass.purpleBright,
+    color: glass.purpleBright,
     fontWeight: '700',
   },
   bodyScroll: {
     flex: 1,
   },
   eventCard: {
-    backgroundColor: 'rgba(255, 255, 255, 0.04)',
+    backgroundColor: glass.bgCard,
     borderWidth: 1,
-    borderColor: Glass.border,
+    borderColor: glass.border,
     borderRadius: 16,
     padding: 14,
     marginBottom: 10,
   },
   eventCardNear: {
-    borderColor: 'rgba(196, 170, 255, 0.45)',
-    backgroundColor: 'rgba(196, 170, 255, 0.07)',
+    borderColor: glass.borderActive,
+    backgroundColor: glass.purpleDim,
   },
   eventCardTop: {
     flexDirection: 'row',
@@ -479,21 +472,21 @@ const styles = StyleSheet.create({
   countdownText: {
     fontSize: 12,
     fontWeight: '700',
-    color: Glass.textSub,
+    color: glass.textSub,
   },
   passedText: {
     fontSize: 11,
-    color: Glass.textDim,
+    color: glass.textDim,
   },
   eventCardTitle: {
     fontSize: 15,
     fontWeight: '700',
-    color: Glass.text,
+    color: glass.text,
     lineHeight: 20,
   },
   eventCardDesc: {
     fontSize: 12,
-    color: Glass.textSub,
+    color: glass.textSub,
     marginTop: 4,
     lineHeight: 16,
   },
@@ -504,33 +497,33 @@ const styles = StyleSheet.create({
     marginTop: 10,
     paddingTop: 8,
     borderTopWidth: 1,
-    borderTopColor: 'rgba(255, 255, 255, 0.06)',
+    borderTopColor: glass.borderSubtle,
   },
   eventCardFooterDate: {
     fontSize: 12,
-    color: Glass.textMuted,
+    color: glass.textMuted,
   },
   holidaysHeaderBox: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 8,
-    backgroundColor: Glass.tealDim,
+    backgroundColor: glass.tealDim,
     padding: 10,
     borderRadius: 12,
     marginBottom: 12,
   },
   holidaysHeaderNote: {
     fontSize: 12,
-    color: Glass.tealBright,
+    color: glass.tealBright,
     flex: 1,
     lineHeight: 16,
   },
   holidayItem: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: 'rgba(255, 255, 255, 0.04)',
+    backgroundColor: glass.bgCard,
     borderWidth: 1,
-    borderColor: Glass.border,
+    borderColor: glass.border,
     borderRadius: 16,
     padding: 12,
     marginBottom: 10,
@@ -539,39 +532,39 @@ const styles = StyleSheet.create({
     width: 44,
     height: 48,
     borderRadius: 10,
-    backgroundColor: 'rgba(100, 220, 200, 0.12)',
+    backgroundColor: glass.tealDim,
     alignItems: 'center',
     justifyContent: 'center',
     borderWidth: 1,
-    borderColor: 'rgba(100, 220, 200, 0.3)',
+    borderColor: glass.successBorder,
   },
   holidayDateNum: {
     fontSize: 18,
     fontWeight: '800',
-    color: Glass.tealBright,
+    color: glass.tealBright,
     fontFamily: 'SpaceGrotesk_700Bold',
   },
   holidayDateMonth: {
     fontSize: 10,
     fontWeight: '700',
-    color: Glass.teal,
+    color: glass.teal,
     textTransform: 'uppercase',
   },
   holidayName: {
     fontSize: 14,
     fontWeight: '700',
-    color: Glass.text,
+    color: glass.text,
   },
   holidaySub: {
     fontSize: 11,
-    color: Glass.textMuted,
+    color: glass.textMuted,
     marginTop: 2,
   },
   holidayRight: {
     alignItems: 'flex-end',
   },
   holidayDaysBadge: {
-    backgroundColor: 'rgba(196, 170, 255, 0.12)',
+    backgroundColor: glass.purpleDim,
     paddingHorizontal: 8,
     paddingVertical: 4,
     borderRadius: 8,
@@ -579,6 +572,6 @@ const styles = StyleSheet.create({
   holidayDaysText: {
     fontSize: 11,
     fontWeight: '700',
-    color: Glass.purple,
+    color: glass.purple,
   },
 });

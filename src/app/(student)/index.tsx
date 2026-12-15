@@ -1,6 +1,6 @@
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
     Animated,
     Modal,
@@ -19,7 +19,6 @@ import {
     SchedulePrefs,
 } from '@/components/schedule-onboarding-wizard';
 import { Spatial360Viewer } from '@/components/spatial-360-viewer';
-import { AttendanceTrackerModal } from '@/components/attendance-tracker-modal';
 import { AcademicCalendarModal } from '@/components/academic-calendar-view';
 import { CampusContactsModal } from '@/components/campus-contacts-modal';
 import { CourseCatalogModal } from '@/components/course-catalog-modal';
@@ -31,10 +30,10 @@ import {
     GlassCard,
     GlassView
 } from '@/components/ui/glass-components';
-import { Glass } from '@/constants/glass-theme';
+import { GlassTheme } from '@/constants/glass-theme';
 import { useAuth } from '@/context/auth-context';
 import { useAppTheme } from '@/context/theme-context';
-import { DataService } from '@/services/data-service';
+import { DataService, formatCleanDisplayName } from '@/services/data-service';
 import { SEED_360_LOCATIONS } from '@/services/seed-data';
 import {
     getTodayLiveSchedule,
@@ -43,43 +42,29 @@ import {
 } from '@/services/timetable-data';
 import { Campus360Location, Notice, Order, TimetableSlot } from '@/types';
 
-// ─── Live Pulse Dot (for dashboard) ──────────────────────────────────────────
+// ─── Live Dot (zero-overhead static indicator for smooth mobile scrolling) ─────
 function PulseDotHome({ color }: { color: string }) {
-  const pulse = useRef(new Animated.Value(1)).current;
-  const opacityAnim = useRef(new Animated.Value(1)).current;
-  useEffect(() => {
-    Animated.loop(
-      Animated.parallel([
-        Animated.sequence([
-          Animated.timing(pulse, { toValue: 1.9, duration: 950, useNativeDriver: true }),
-          Animated.timing(pulse, { toValue: 1, duration: 950, useNativeDriver: true }),
-        ]),
-        Animated.sequence([
-          Animated.timing(opacityAnim, { toValue: 0.15, duration: 950, useNativeDriver: true }),
-          Animated.timing(opacityAnim, { toValue: 0.8, duration: 950, useNativeDriver: true }),
-        ]),
-      ])
-    ).start();
-  }, []);
   return (
     <View style={{ width: 10, height: 10, alignItems: 'center', justifyContent: 'center' }}>
-      <Animated.View style={{
+      <View style={{
         position: 'absolute', width: 10, height: 10, borderRadius: 5,
-        backgroundColor: color, opacity: opacityAnim, transform: [{ scale: pulse }],
+        backgroundColor: color, opacity: 0.25,
       }} />
-      <View style={{ width: 5, height: 5, borderRadius: 3, backgroundColor: color }} />
+      <View style={{ width: 6, height: 6, borderRadius: 3, backgroundColor: color }} />
     </View>
   );
 }
 
 // ─── Quick Action Pill ───────────────────────────────────────────────────────
-function QuickActionPill({ icon, label, subLabel, onPress, color }: {
+function QuickActionPill({ icon, label, subLabel, onPress, color, styles }: {
   icon: React.ReactNode;
   label: string;
   subLabel: string;
   onPress: () => void;
   color: string;
+  styles: ReturnType<typeof createStyles>;
 }) {
+  const { glass } = useAppTheme();
   return (
     <Pressable
       style={({ pressed }) => [
@@ -93,15 +78,17 @@ function QuickActionPill({ icon, label, subLabel, onPress, color }: {
         {icon}
       </View>
       <Text style={styles.actionPillBold}>{label}</Text>
-      <Text style={[styles.actionPillMuted, { color: Glass.textMuted }]}>{subLabel}</Text>
+      <Text style={[styles.actionPillMuted, { color: glass.textMuted }]}>{subLabel}</Text>
     </Pressable>
   );
 }
 
 export default function StudentHomeScreen() {
   const router = useRouter();
-  const { profile, college } = useAuth();
+  const { profile, college, user } = useAuth();
+  const displayName = formatCleanDisplayName(profile?.name, profile?.email, user?.displayName);
   const { glass } = useAppTheme();
+  const styles = useMemo(() => createStyles(glass), [glass]);
 
   const [orders, setOrders] = useState<Order[]>([]);
   const [timetable, setTimetable] = useState<TimetableSlot[]>([]);
@@ -110,7 +97,6 @@ export default function StudentHomeScreen() {
   const [selectedNotice, setSelectedNotice] = useState<Notice | null>(null);
   const [active360Modal, setActive360Modal] = useState<Campus360Location | null>(null);
   const [schedulePrefs, setSchedulePrefs] = useState<SchedulePrefs | null>(null);
-  const [showAttendanceModal, setShowAttendanceModal] = useState(false);
   const [showCalendarModal, setShowCalendarModal] = useState(false);
   const [showContactsModal, setShowContactsModal] = useState(false);
   const [showCatalogModal, setShowCatalogModal] = useState(false);
@@ -189,10 +175,10 @@ export default function StudentHomeScreen() {
     endTime: '10:00 AM',
   };
 
-  // Active order to track (latest order that is not completed)
-  const activeOrder =
-    orders.find((o) => o.orderStatus !== 'completed' && o.orderStatus !== 'cancelled') ||
-    orders[0];
+  // Active order to track (latest order that is neither completed nor cancelled)
+  const activeOrder = orders.find(
+    (o) => o.orderStatus !== 'completed' && o.orderStatus !== 'cancelled'
+  );
 
   const getStepState = (currentStatus: string, stepName: string) => {
     const sequence = ['placed', 'accepted', 'preparing', 'ready', 'completed'];
@@ -273,7 +259,7 @@ export default function StudentHomeScreen() {
               {college?.shortName ? college.shortName.toUpperCase() : 'JSPM TATHAWADE'} • PUNE
             </Text>
             <Text style={styles.greetingTitle}>
-              Hey, {profile?.name?.split(' ')[0] || 'Aarav'}
+              Hey, {displayName.split(' ')[0] || 'Student'}
             </Text>
             <Text style={styles.dateSubtitle}>
               {new Intl.DateTimeFormat('en-US', { weekday: 'long', day: 'numeric', month: 'long' }).format(new Date())} · make it count
@@ -284,7 +270,7 @@ export default function StudentHomeScreen() {
             style={[styles.avatarCircle, { borderColor: glass.purple }]}
             onPress={() => router.push('/(student)/profile' as any)}
           >
-            <GlassAvatar initials={profile?.name?.charAt(0).toUpperCase() || 'A'} size="md" ringColor={glass.purple} />
+            <GlassAvatar initials={displayName.charAt(0).toUpperCase() || 'S'} size="md" ringColor={glass.purple} />
           </Pressable>
         </View>
 
@@ -427,9 +413,7 @@ export default function StudentHomeScreen() {
             {/* Subtext and Pickup OTP */}
             <View style={styles.orderFooterRow}>
               <Text style={styles.orderFooterSubtext}>
-                {activeOrder.paymentMethod === 'CASH'
-                  ? 'Cash At Pickup · Cash Pending'
-                  : 'UPI Online Payment · Verified'}
+                Cash At Pickup · Pay at Counter
               </Text>
 
               {activeOrder.pickupOtp && (
@@ -469,19 +453,12 @@ export default function StudentHomeScreen() {
           contentContainerStyle={{ gap: 10, paddingBottom: 16 }}
         >
           <QuickActionPill
-            icon={<Ionicons name="shield-checkmark" size={22} color="#4ADE80" />}
-            label="Attendance"
-            subLabel="75% Buffer"
-            color="#4ADE80"
-            onPress={() => setShowAttendanceModal(true)}
-          />
-
-          <QuickActionPill
             icon={<Ionicons name="calendar" size={22} color={glass.purple} />}
             label="Almanac"
             subLabel="Exams & Dates"
             color={glass.purple}
             onPress={() => setShowCalendarModal(true)}
+            styles={styles}
           />
 
           <QuickActionPill
@@ -490,6 +467,7 @@ export default function StudentHomeScreen() {
             subLabel="Helplines & TPO"
             color={glass.tealBright}
             onPress={() => setShowContactsModal(true)}
+            styles={styles}
           />
 
           <QuickActionPill
@@ -498,6 +476,7 @@ export default function StudentHomeScreen() {
             subLabel="Course Codes"
             color={glass.gold}
             onPress={() => setShowCatalogModal(true)}
+            styles={styles}
           />
 
           <QuickActionPill
@@ -506,6 +485,7 @@ export default function StudentHomeScreen() {
             subLabel="Campus Board"
             color={glass.purplePink}
             onPress={() => setShowLostFoundModal(true)}
+            styles={styles}
           />
         </ScrollView>
 
@@ -574,7 +554,7 @@ export default function StudentHomeScreen() {
                 <GlassButton
                   variant="primary"
                   size="md"
-                  leftIcon={<Ionicons name="navigate" size={16} color={glass.text} />}
+                  leftIcon={<Ionicons name="navigate" size={16} color="#FFFFFF" />}
                   onPress={() => open360Spot('loc_360_it204')}
                 >
                   Navigate to {liveClass.room}
@@ -584,7 +564,7 @@ export default function StudentHomeScreen() {
               <GlassButton
                 variant={liveClass.room && liveClass.room !== '-' ? 'secondary' : 'primary'}
                 size="md"
-                leftIcon={<Ionicons name="scan-outline" size={16} color={liveClass.room && liveClass.room !== '-' ? glass.purple : glass.text} />}
+                leftIcon={<Ionicons name="scan-outline" size={16} color={liveClass.room && liveClass.room !== '-' ? glass.purple : '#FFFFFF'} />}
                 onPress={() => open360Spot('loc_360_it204')}
                 style={!liveClass.room || liveClass.room === '-' ? { flex: 1 } : undefined}
               >
@@ -600,7 +580,7 @@ export default function StudentHomeScreen() {
             <GlassButton
               variant="primary"
               size="md"
-              leftIcon={<Ionicons name="calendar" size={16} color={glass.text} />}
+              leftIcon={<Ionicons name="calendar" size={16} color="#FFFFFF" />}
               onPress={() => router.push('/(student)/schedule' as any)}
               style={{ marginTop: 16, alignSelf: 'center' }}
             >
@@ -722,13 +702,6 @@ export default function StudentHomeScreen() {
         onClose={() => setActive360Modal(null)}
       />
 
-      {/* ATTENDANCE TRACKER MODAL */}
-      <AttendanceTrackerModal
-        visible={showAttendanceModal}
-        onClose={() => setShowAttendanceModal(false)}
-        todaySlots={liveSchedule?.upcoming || []}
-      />
-
       {/* ACADEMIC CALENDAR & HOLIDAYS MODAL */}
       <AcademicCalendarModal
         visible={showCalendarModal}
@@ -757,19 +730,19 @@ export default function StudentHomeScreen() {
 }
 
 
-const styles = StyleSheet.create({
+const createStyles = (glass: GlassTheme) => StyleSheet.create({
   safeContainer: {
     flex: 1,
-    backgroundColor: Glass.bg,
+    backgroundColor: glass.bg,
   },
   container: {
     flex: 1,
   },
   contentContainer: {
-    paddingHorizontal: Glass.space.md,
+    paddingHorizontal: glass.space.md,
     paddingTop: 54,
     paddingBottom: 40,
-    maxWidth: Glass.maxContentWidth,
+    maxWidth: glass.maxContentWidth,
     alignSelf: 'center',
     width: '100%',
   },
@@ -777,309 +750,309 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'flex-start',
-    marginBottom: Glass.space.lg,
+    marginBottom: glass.space.lg,
   },
   headerLeft: {
     flex: 1,
   },
   collegeTag: {
-    fontSize: Glass.fontSize.xs,
-    fontWeight: Glass.fontWeight.extrabold,
-    color: Glass.purple,
+    fontSize: glass.fontSize.xs,
+    fontWeight: glass.fontWeight.extrabold,
+    color: glass.purple,
     letterSpacing: 1.2,
     marginBottom: 6,
   },
   greetingTitle: {
-    fontSize: Glass.fontSize.display,
-    fontWeight: Glass.fontWeight.extrabold,
-    color: Glass.text,
+    fontSize: glass.fontSize.display,
+    fontWeight: glass.fontWeight.extrabold,
+    color: glass.text,
     letterSpacing: -0.5,
   },
   dateSubtitle: {
-    fontSize: Glass.fontSize.md,
-    color: Glass.textMuted,
+    fontSize: glass.fontSize.md,
+    color: glass.textMuted,
     marginTop: 4,
-    fontWeight: Glass.fontWeight.medium,
+    fontWeight: glass.fontWeight.medium,
   },
   avatarCircle: {
     width: 48,
     height: 48,
     borderRadius: 24,
-    backgroundColor: Glass.purpleDim,
+    backgroundColor: glass.purpleDim,
     alignItems: 'center',
     justifyContent: 'center',
     borderWidth: 1.5,
-    borderColor: Glass.borderPurple,
+    borderColor: glass.borderPurple,
   },
   academicCard: {
-    borderRadius: Glass.radius.xl,
+    borderRadius: glass.radius.xl,
     paddingVertical: 18,
-    paddingHorizontal: Glass.space.md,
+    paddingHorizontal: glass.space.md,
     borderWidth: 1,
-    borderColor: Glass.borderPurple,
-    marginBottom: Glass.space.lg,
+    borderColor: glass.borderPurple,
+    marginBottom: glass.space.lg,
   },
   academicCollegeName: {
-    fontSize: Glass.fontSize.lg,
-    fontWeight: Glass.fontWeight.extrabold,
-    color: Glass.text,
+    fontSize: glass.fontSize.lg,
+    fontWeight: glass.fontWeight.extrabold,
+    color: glass.text,
     marginBottom: 6,
   },
   academicMeta: {
-    fontSize: Glass.fontSize.sm,
-    fontWeight: Glass.fontWeight.semibold,
+    fontSize: glass.fontSize.sm,
+    fontWeight: glass.fontWeight.semibold,
   },
   quickActionsRow: {
     flexDirection: 'row',
     justifyContent: 'space-between',
-    gap: Glass.space.sm,
-    marginBottom: Glass.space.xl,
+    gap: glass.space.sm,
+    marginBottom: glass.space.xl,
   },
   actionPill: {
     flex: 1,
-    borderRadius: Glass.radius.xl,
-    paddingVertical: Glass.space.md,
+    borderRadius: glass.radius.xl,
+    paddingVertical: glass.space.md,
     alignItems: 'center',
     justifyContent: 'center',
     borderWidth: 1,
-    borderColor: Glass.border,
-    backgroundColor: Glass.bgCard,
-    gap: Glass.space.xs,
+    borderColor: glass.border,
+    backgroundColor: glass.bgCard,
+    gap: glass.space.xs,
   },
   actionIconBox: {
     width: 44,
     height: 44,
-    borderRadius: Glass.radius.md,
+    borderRadius: glass.radius.md,
     alignItems: 'center',
     justifyContent: 'center',
   },
   actionPillBold: {
-    fontSize: Glass.fontSize.sm,
-    fontWeight: Glass.fontWeight.extrabold,
-    color: Glass.text,
+    fontSize: glass.fontSize.sm,
+    fontWeight: glass.fontWeight.extrabold,
+    color: glass.text,
     marginTop: 4,
   },
   actionPillMuted: {
-    fontSize: Glass.fontSize.xs,
-    fontWeight: Glass.fontWeight.medium,
+    fontSize: glass.fontSize.xs,
+    fontWeight: glass.fontWeight.medium,
   },
   sectionHeaderRow: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    marginBottom: Glass.space.md,
+    marginBottom: glass.space.md,
   },
   sectionTitle: {
-    fontSize: Glass.fontSize.xl,
-    fontWeight: Glass.fontWeight.extrabold,
-    color: Glass.text,
+    fontSize: glass.fontSize.xl,
+    fontWeight: glass.fontWeight.extrabold,
+    color: glass.text,
   },
   sectionLink: {
-    fontSize: Glass.fontSize.sm,
-    fontWeight: Glass.fontWeight.bold,
-    color: Glass.purple,
+    fontSize: glass.fontSize.sm,
+    fontWeight: glass.fontWeight.bold,
+    color: glass.purple,
   },
   nextUpCard: {
-    borderRadius: Glass.radius.xl,
-    padding: Glass.space.md,
+    borderRadius: glass.radius.xl,
+    padding: glass.space.md,
     borderWidth: 1,
-    borderColor: Glass.borderPurple,
-    marginBottom: Glass.space.lg,
+    borderColor: glass.borderPurple,
+    marginBottom: glass.space.lg,
   },
   nextUpTopRow: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    marginBottom: Glass.space.md,
+    marginBottom: glass.space.md,
   },
   timePill: {
-    borderRadius: Glass.radius.pill,
-    paddingHorizontal: Glass.space.md,
-    paddingVertical: Glass.space.xs,
+    borderRadius: glass.radius.pill,
+    paddingHorizontal: glass.space.md,
+    paddingVertical: glass.space.xs,
     borderWidth: 1,
-    borderColor: Glass.borderPurple,
-    backgroundColor: Glass.purpleDim,
+    borderColor: glass.borderPurple,
+    backgroundColor: glass.purpleDim,
   },
   timePillText: {
-    fontSize: Glass.fontSize.xs,
-    fontWeight: Glass.fontWeight.extrabold,
-    color: Glass.purple,
+    fontSize: glass.fontSize.xs,
+    fontWeight: glass.fontWeight.extrabold,
+    color: glass.purple,
     letterSpacing: 0.5,
   },
   classSubject: {
-    fontSize: Glass.fontSize.xl,
-    fontWeight: Glass.fontWeight.extrabold,
-    color: Glass.text,
-    marginBottom: Glass.space.sm,
+    fontSize: glass.fontSize.xl,
+    fontWeight: glass.fontWeight.extrabold,
+    color: glass.text,
+    marginBottom: glass.space.sm,
   },
   classDetailsRow: {
     flexDirection: 'row',
-    gap: Glass.space.md,
-    marginBottom: Glass.space.md,
+    gap: glass.space.md,
+    marginBottom: glass.space.md,
   },
   detailItem: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: Glass.space.xs,
+    gap: glass.space.xs,
   },
   detailText: {
-    fontSize: Glass.fontSize.sm,
-    color: Glass.textMuted,
-    fontWeight: Glass.fontWeight.semibold,
+    fontSize: glass.fontSize.sm,
+    color: glass.textMuted,
+    fontWeight: glass.fontWeight.semibold,
   },
   nextUpActionsRow: {
     flexDirection: 'row',
-    gap: Glass.space.sm,
+    gap: glass.space.sm,
   },
   upcomingCard: {
     paddingVertical: 14,
-    marginBottom: Glass.space.md,
-    borderColor: Glass.borderSubtle,
+    marginBottom: glass.space.md,
+    borderColor: glass.borderSubtle,
   },
   upcomingSubject: {
-    fontSize: Glass.fontSize.md,
-    fontWeight: Glass.fontWeight.extrabold,
-    color: Glass.text,
+    fontSize: glass.fontSize.md,
+    fontWeight: glass.fontWeight.extrabold,
+    color: glass.text,
     marginBottom: 4,
   },
   upcomingMeta: {
-    fontSize: Glass.fontSize.xs,
-    color: Glass.textMuted,
-    fontWeight: Glass.fontWeight.semibold,
+    fontSize: glass.fontSize.xs,
+    color: glass.textMuted,
+    fontWeight: glass.fontWeight.semibold,
   },
   upcomingTeacher: {
-    fontSize: Glass.fontSize.xs,
-    color: Glass.purple,
-    fontWeight: Glass.fontWeight.extrabold,
+    fontSize: glass.fontSize.xs,
+    color: glass.purple,
+    fontWeight: glass.fontWeight.extrabold,
   },
   orderTrackerCard: {
-    borderRadius: Glass.radius.xl,
-    padding: Glass.space.md,
+    borderRadius: glass.radius.xl,
+    padding: glass.space.md,
     borderWidth: 1,
-    borderColor: Glass.border,
-    marginBottom: Glass.space.xl,
+    borderColor: glass.border,
+    marginBottom: glass.space.xl,
   },
   orderHeaderRow: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    marginBottom: Glass.space.sm,
+    marginBottom: glass.space.sm,
   },
   orderNumberText: {
-    fontSize: Glass.fontSize.lg,
-    fontWeight: Glass.fontWeight.extrabold,
-    color: Glass.text,
+    fontSize: glass.fontSize.lg,
+    fontWeight: glass.fontWeight.extrabold,
+    color: glass.text,
   },
   orderItemsSummary: {
-    fontSize: Glass.fontSize.md,
-    color: Glass.textMuted,
-    marginBottom: Glass.space.md,
-    fontWeight: Glass.fontWeight.medium,
+    fontSize: glass.fontSize.md,
+    color: glass.textMuted,
+    marginBottom: glass.space.md,
+    fontWeight: glass.fontWeight.medium,
   },
   stepperContainer: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    marginBottom: Glass.space.md,
-    paddingHorizontal: Glass.space.xs,
+    marginBottom: glass.space.md,
+    paddingHorizontal: glass.space.xs,
   },
   stepItem: {
     alignItems: 'center',
-    gap: Glass.space.xs,
+    gap: glass.space.xs,
   },
   stepCircle: {
     width: 24,
     height: 24,
     borderRadius: 12,
-    backgroundColor: Glass.bgElevated,
+    backgroundColor: glass.bgElevated,
     alignItems: 'center',
     justifyContent: 'center',
     borderWidth: 1,
-    borderColor: Glass.border,
+    borderColor: glass.border,
   },
   stepCircleActive: {
-    backgroundColor: Glass.purple,
-    borderColor: Glass.purple,
+    backgroundColor: glass.purple,
+    borderColor: glass.purple,
   },
   stepDot: {
     width: 6,
     height: 6,
     borderRadius: 3,
-    backgroundColor: Glass.textDim,
+    backgroundColor: glass.textDim,
   },
   stepDotActive: {
-    backgroundColor: Glass.bg,
+    backgroundColor: glass.bg,
   },
   stepLine: {
     flex: 1,
     height: 2,
-    backgroundColor: Glass.border,
-    marginHorizontal: Glass.space.xs,
+    backgroundColor: glass.border,
+    marginHorizontal: glass.space.xs,
     marginBottom: 18,
   },
   stepLineActive: {
-    backgroundColor: Glass.purple,
+    backgroundColor: glass.purple,
   },
   stepLabel: {
-    fontSize: Glass.fontSize.xs,
-    color: Glass.textDim,
-    fontWeight: Glass.fontWeight.semibold,
+    fontSize: glass.fontSize.xs,
+    color: glass.textDim,
+    fontWeight: glass.fontWeight.semibold,
   },
   stepLabelActive: {
-    color: Glass.purple,
-    fontWeight: Glass.fontWeight.bold,
+    color: glass.purple,
+    fontWeight: glass.fontWeight.bold,
   },
   orderFooterRow: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
     borderTopWidth: 1,
-    borderTopColor: Glass.borderSubtle,
-    paddingTop: Glass.space.md,
+    borderTopColor: glass.borderSubtle,
+    paddingTop: glass.space.md,
   },
   orderFooterSubtext: {
-    fontSize: Glass.fontSize.sm,
-    color: Glass.textMuted,
-    fontWeight: Glass.fontWeight.medium,
+    fontSize: glass.fontSize.sm,
+    color: glass.textMuted,
+    fontWeight: glass.fontWeight.medium,
   },
   otpBox: {
-    backgroundColor: Glass.bgElevated,
-    borderRadius: Glass.radius.md,
-    paddingHorizontal: Glass.space.md,
-    paddingVertical: Glass.space.xs,
+    backgroundColor: glass.bgElevated,
+    borderRadius: glass.radius.md,
+    paddingHorizontal: glass.space.md,
+    paddingVertical: glass.space.xs,
     alignItems: 'center',
     borderWidth: 1,
-    borderColor: Glass.purple,
+    borderColor: glass.purple,
   },
   otpLabel: {
-    fontSize: Glass.fontSize.xs,
-    fontWeight: Glass.fontWeight.extrabold,
-    color: Glass.purple,
+    fontSize: glass.fontSize.xs,
+    fontWeight: glass.fontWeight.extrabold,
+    color: glass.purple,
     letterSpacing: 0.5,
   },
   otpCode: {
-    fontSize: Glass.fontSize.lg,
-    fontWeight: Glass.fontWeight.extrabold,
-    color: Glass.text,
+    fontSize: glass.fontSize.lg,
+    fontWeight: glass.fontWeight.extrabold,
+    color: glass.text,
     letterSpacing: 2,
   },
   noticesList: {
-    gap: Glass.space.md,
+    gap: glass.space.md,
   },
   noticeCard: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: Glass.bgCard,
-    borderRadius: Glass.radius.lg,
-    padding: Glass.space.md,
-    gap: Glass.space.md,
+    backgroundColor: glass.bgCard,
+    borderRadius: glass.radius.lg,
+    padding: glass.space.md,
+    gap: glass.space.md,
     borderWidth: 1,
-    borderColor: Glass.border,
+    borderColor: glass.border,
   },
   noticeIconBox: {
     width: 44,
     height: 44,
-    borderRadius: Glass.radius.md,
+    borderRadius: glass.radius.md,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -1087,66 +1060,66 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   noticeTitle: {
-    fontSize: Glass.fontSize.md,
-    fontWeight: Glass.fontWeight.bold,
-    color: Glass.text,
-    marginBottom: Glass.space.xs,
+    fontSize: glass.fontSize.md,
+    fontWeight: glass.fontWeight.bold,
+    color: glass.text,
+    marginBottom: glass.space.xs,
   },
   noticeMeta: {
-    fontSize: Glass.fontSize.sm,
-    color: Glass.textMuted,
-    fontWeight: Glass.fontWeight.medium,
+    fontSize: glass.fontSize.sm,
+    color: glass.textMuted,
+    fontWeight: glass.fontWeight.medium,
   },
   modalOverlay: {
     flex: 1,
-    backgroundColor: 'rgba(0, 0, 0, 0.75)',
+    backgroundColor: glass.bgModal,
     justifyContent: 'center',
     alignItems: 'center',
-    padding: Glass.space.md,
+    padding: glass.space.md,
   },
   modalCard: {
-    borderRadius: Glass.radius.xxl,
-    padding: Glass.space.lg,
+    borderRadius: glass.radius.xxl,
+    padding: glass.space.lg,
     width: '100%',
     maxWidth: 440,
     borderWidth: 1,
-    borderColor: Glass.borderStrong,
+    borderColor: glass.borderStrong,
   },
   modalHeader: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    marginBottom: Glass.space.md,
+    marginBottom: glass.space.md,
   },
   modalTitle: {
-    fontSize: Glass.fontSize.xl,
-    fontWeight: Glass.fontWeight.extrabold,
-    color: Glass.text,
-    marginBottom: Glass.space.sm,
+    fontSize: glass.fontSize.xl,
+    fontWeight: glass.fontWeight.extrabold,
+    color: glass.text,
+    marginBottom: glass.space.sm,
   },
   modalDate: {
-    fontSize: Glass.fontSize.sm,
-    color: Glass.textMuted,
-    marginBottom: Glass.space.md,
+    fontSize: glass.fontSize.sm,
+    color: glass.textMuted,
+    marginBottom: glass.space.md,
   },
   modalBody: {
-    fontSize: Glass.fontSize.md,
-    color: Glass.textMuted,
-    lineHeight: Glass.lineHeight.relaxed * Glass.fontSize.md,
-    marginBottom: Glass.space.lg,
+    fontSize: glass.fontSize.md,
+    color: glass.textMuted,
+    lineHeight: glass.lineHeight.relaxed * glass.fontSize.md,
+    marginBottom: glass.space.lg,
   },
   modalDismissBtn: {
-    marginTop: Glass.space.sm,
+    marginTop: glass.space.sm,
   },
   panoramaContainer: {
     flex: 1,
-    backgroundColor: Glass.bg,
+    backgroundColor: glass.bg,
   },
   cancelOrderContainer: {
     marginTop: 12,
     paddingTop: 10,
     borderTopWidth: 1,
-    borderTopColor: 'rgba(255,255,255,0.08)',
+    borderTopColor: glass.border,
     alignItems: 'center',
   },
   cancelOrderBtn: {
@@ -1156,13 +1129,13 @@ const styles = StyleSheet.create({
     paddingVertical: 7,
     paddingHorizontal: 14,
     borderRadius: 8,
-    backgroundColor: 'rgba(255, 107, 107, 0.1)',
+    backgroundColor: glass.dangerDim,
     borderWidth: 1,
-    borderColor: 'rgba(255, 107, 107, 0.25)',
+    borderColor: glass.dangerBorder,
   },
   cancelOrderText: {
     fontSize: 12,
     fontWeight: '600',
-    color: '#FF8E8E',
+    color: glass.danger,
   },
 });

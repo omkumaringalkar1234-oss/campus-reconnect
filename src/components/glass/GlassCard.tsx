@@ -15,7 +15,7 @@
 import { BlurView } from 'expo-blur';
 import { LinearGradient } from 'expo-linear-gradient';
 import React from 'react';
-import { Platform, StyleSheet, View, ViewStyle } from 'react-native';
+import { Platform, StyleProp, StyleSheet, View, ViewStyle } from 'react-native';
 
 import { colors, elevation, radii, spacing, withAlpha } from '@/theme';
 import { accent } from '@/theme/tokens';
@@ -42,8 +42,8 @@ export type GlassCardProps = {
   flat?: boolean;
   /** Draw a hairline border. Defaults to true. */
   bordered?: boolean;
-  style?: ViewStyle;
-  contentStyle?: ViewStyle;
+  style?: StyleProp<ViewStyle>;
+  contentStyle?: StyleProp<ViewStyle>;
   /** Rendered on top of the surface, inside the border radius. */
   overlay?: React.ReactNode;
 };
@@ -105,8 +105,8 @@ export function GlassCard({
       {/* Translucent fill */}
       <LinearGradient
         colors={Platform.OS === 'web' ? [top, bottom] : [bottom, top]}
-        startPoint={{ x: 0.1, y: 0 }}
-        endPoint={{ x: 0.9, y: 1 }}
+        start={{ x: 0.1, y: 0 }}
+        end={{ x: 0.9, y: 1 }}
         style={[StyleSheet.absoluteFill, { borderRadius: radius }]}
       />
 
@@ -128,8 +128,8 @@ export function GlassCard({
         <LinearGradient
           pointerEvents="none"
           colors={[withAlpha(accentColor, 0.5), withAlpha(accentColor, 0.06), 'transparent']}
-          startPoint={{ x: 0, y: 0 }}
-          endPoint={{ x: 1, y: 0 }}
+          start={{ x: 0, y: 0 }}
+          end={{ x: 1, y: 0 }}
           style={[styles.leak, { borderRadius: radius }]}
         />
       )}

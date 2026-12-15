@@ -3,8 +3,8 @@ import React, { useCallback, useRef, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import { useAuth } from '@/context/auth-context';
+import { useAppTheme } from '@/context/theme-context';
 import SplashScreen from '@/app/splash';
-import { colors } from '@/theme';
 
 /**
  * Entry gate.
@@ -19,6 +19,7 @@ let hasPlayedIntro = false;
 
 export default function Index() {
   const { profile, loading } = useAuth();
+  const { glass } = useAppTheme();
   const [showIntro, setShowIntro] = useState(!hasPlayedIntro);
   const finishing = useRef(false);
 
@@ -36,7 +37,7 @@ export default function Index() {
   // Hold on the splash rather than flashing a bare spinner while Firebase
   // resolves the session — same principle: never show a half-built screen.
   if (loading) {
-    return <View style={styles.hold} />;
+    return <View style={[styles.hold, { backgroundColor: glass.bg }]} />;
   }
 
   if (!profile) {
@@ -62,6 +63,5 @@ export default function Index() {
 const styles = StyleSheet.create({
   hold: {
     flex: 1,
-    backgroundColor: colors.background,
   },
 });

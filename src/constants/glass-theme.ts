@@ -5,19 +5,19 @@
  */
 import { Platform } from 'react-native';
 
-export const Glass = {
+export const GlassDark = {
   // ==========================================
   // BACKGROUNDS - Deep Dark with Subtle Glass Layers
   // ==========================================
   bg: '#0A0010',                    // Deep void background
   bgElevated: '#0F0318',            // Slightly elevated surface
-  bgLayer: 'rgba(255,255,255,0.07)', // Base glass layer
-  bgCard: 'rgba(255,255,255,0.06)',  // Card glass
-  bgCardHover: 'rgba(255,255,255,0.10)',
-  bgCardPressed: 'rgba(255,255,255,0.14)',
-  bgInput: 'rgba(255,255,255,0.06)',
-  bgModal: 'rgba(10,0,16,0.95)',     // Modal backdrop
-  bgModalCard: 'rgba(20,10,40,0.97)', // Modal card
+  bgLayer: 'rgba(255,255,255,0.08)', // Base glass layer
+  bgCard: 'rgba(24, 14, 42, 0.90)',  // Crisp fast card (no heavy blur required)
+  bgCardHover: 'rgba(34, 20, 58, 0.94)',
+  bgCardPressed: 'rgba(42, 24, 72, 0.96)',
+  bgInput: 'rgba(255,255,255,0.07)',
+  bgModal: 'rgba(10,0,16,0.94)',     // Modal backdrop
+  bgModalCard: 'rgba(20,10,40,0.98)', // Modal card
 
   // ==========================================
   // BORDERS - Subtle Glass Edges
@@ -83,73 +83,73 @@ export const Glass = {
   // ==========================================
   // SHADOWS & GLOWS - Layered Depth
   // ==========================================
-  // Card shadows - subtle depth
+  // Card shadows - lightweight single-pass depth for 60fps mobile scroll
   cardShadow: Platform.select({
-    web: { 
-      boxShadow: '0 4px 24px rgba(0,0,0,0.4), 0 1px 0 rgba(255,255,255,0.05) inset' 
+    web: {
+      boxShadow: '0 2px 10px rgba(0,0,0,0.28)'
     },
     default: {
       shadowColor: '#000',
-      shadowOffset: { width: 0, height: 4 },
-      shadowOpacity: 0.35,
-      shadowRadius: 16,
-      elevation: 8,
+      shadowOffset: { width: 0, height: 3 },
+      shadowOpacity: 0.28,
+      shadowRadius: 8,
+      elevation: 4,
     },
   }),
-  
+
   // Elevated card shadow
   cardShadowElevated: Platform.select({
-    web: { 
-      boxShadow: '0 12px 48px rgba(0,0,0,0.5), 0 2px 0 rgba(255,255,255,0.08) inset' 
+    web: {
+      boxShadow: '0 6px 20px rgba(0,0,0,0.38)'
     },
     default: {
       shadowColor: '#000',
-      shadowOffset: { width: 0, height: 12 },
-      shadowOpacity: 0.45,
-      shadowRadius: 28,
-      elevation: 16,
+      shadowOffset: { width: 0, height: 6 },
+      shadowOpacity: 0.35,
+      shadowRadius: 14,
+      elevation: 8,
     },
   }),
 
   // Purple glow for primary actions
   glowShadow: Platform.select({
-    web: { boxShadow: '0 0 32px rgba(196,170,255,0.35), 0 0 64px rgba(196,170,255,0.15)' },
+    web: { boxShadow: '0 0 18px rgba(196,170,255,0.28)' },
     default: {
       shadowColor: '#C4AAFF',
       shadowOffset: { width: 0, height: 0 },
-      shadowOpacity: 0.4,
-      shadowRadius: 24,
+      shadowOpacity: 0.35,
+      shadowRadius: 14,
     },
   }),
 
   // Button shadow with purple glow
   btnShadow: Platform.select({
-    web: { 
-      boxShadow: '0 6px 24px rgba(155,92,255,0.5), 0 2px 8px rgba(255,75,166,0.3)' 
+    web: {
+      boxShadow: '0 4px 14px rgba(155,92,255,0.38)'
     },
     default: {
       shadowColor: '#9B5CFF',
-      shadowOffset: { width: 0, height: 6 },
-      shadowOpacity: 0.5,
-      shadowRadius: 18,
-      elevation: 10,
+      shadowOffset: { width: 0, height: 4 },
+      shadowOpacity: 0.4,
+      shadowRadius: 10,
+      elevation: 6,
     },
   }),
 
   // Subtle inner glow for focused inputs
   innerGlow: Platform.select({
-    web: { boxShadow: 'inset 0 0 0 1px rgba(196,170,255,0.5), inset 0 0 16px rgba(196,170,255,0.1)' },
+    web: { boxShadow: 'inset 0 0 0 1px rgba(196,170,255,0.5)' },
     default: {},
   }),
 
   // ==========================================
-  // BLUR / BACKDROP FILTER VALUES
+  // BLUR / BACKDROP FILTER VALUES (Mobile-safe)
   // ==========================================
   blur: {
-    light: Platform.select({ web: 'blur(8px)', default: null }),
-    medium: Platform.select({ web: 'blur(20px)', default: null }),
-    heavy: Platform.select({ web: 'blur(40px)', default: null }),
-    intense: Platform.select({ web: 'blur(60px)', default: null }),
+    light: Platform.select({ web: 'blur(4px)', default: null }),
+    medium: Platform.select({ web: 'blur(8px)', default: null }),
+    heavy: Platform.select({ web: 'blur(10px)', default: null }),
+    intense: Platform.select({ web: 'blur(14px)', default: null }),
   },
 
   // ==========================================
@@ -239,7 +239,158 @@ export const Glass = {
   cardPadding: 20,
 };
 
-export type GlassTheme = typeof Glass;
+export const GlassLight = {
+  // ==========================================
+  // BACKGROUNDS - Clean Crisp Light Theme
+  // ==========================================
+  bg: '#F4F6FB',                    // Clean modern light canvas
+  bgElevated: '#FFFFFF',            // Crisp elevated surface
+  bgLayer: 'rgba(15,23,42,0.04)',
+  bgCard: '#FFFFFF',
+  bgCardHover: '#F8FAFC',
+  bgCardPressed: '#EEF2FF',
+  bgInput: '#F1F5F9',
+  bgModal: 'rgba(15,23,42,0.55)',
+  bgModalCard: '#FFFFFF',
+
+  // ==========================================
+  // BORDERS - Soft Architectural Borders
+  // ==========================================
+  border: 'rgba(15,23,42,0.09)',
+  borderSubtle: 'rgba(15,23,42,0.05)',
+  borderStrong: 'rgba(15,23,42,0.16)',
+  borderFocus: '#7C3AED',
+  borderActive: 'rgba(124,58,237,0.5)',
+  borderPurple: 'rgba(124,58,237,0.22)',
+
+  // ==========================================
+  // PURPLES & ACCENTS - High Contrast Brand
+  // ==========================================
+  purple: '#6D28D9',
+  purpleDim: 'rgba(109,40,217,0.09)',
+  purpleLight: 'rgba(109,40,217,0.16)',
+  purpleMed: 'rgba(109,40,217,0.26)',
+  purpleBright: '#7C3AED',
+  purplePink: '#C026D3',
+  purpleGrad: ['#7C3AED', '#C026D3'] as [string, string],
+  purpleGradSoft: ['rgba(124,58,237,0.85)', 'rgba(192,38,211,0.85)'] as [string, string],
+
+  teal: '#0D9488',
+  tealDim: 'rgba(13,148,136,0.10)',
+  tealBright: '#0F766E',
+
+  gold: '#D97706',
+  goldDim: 'rgba(217,119,6,0.10)',
+
+  // ==========================================
+  // TEXT HIERARCHY - Sharp, Highly Readable
+  // ==========================================
+  text: '#0F172A',                  // Deep Slate 900
+  textStrong: '#020617',            // Pitch Slate
+  textSub: '#334155',               // Slate 700
+  textMuted: '#475569',             // Slate 600
+  textDim: '#64748B',               // Slate 500 (readable on white)
+  textPurple: '#6D28D9',
+  textPurpleDim: 'rgba(109,40,217,0.7)',
+  textTeal: '#0D9488',
+  textGold: '#D97706',
+  textDanger: '#DC2626',
+
+  // ==========================================
+  // STATUS COLORS
+  // ==========================================
+  success: '#16A34A',
+  successDim: 'rgba(22,163,74,0.10)',
+  successBorder: 'rgba(22,163,74,0.25)',
+  warning: '#D97706',
+  warningDim: 'rgba(217,119,6,0.10)',
+  warningBorder: 'rgba(217,119,6,0.25)',
+  danger: '#DC2626',
+  dangerDim: 'rgba(220,38,38,0.10)',
+  dangerBorder: 'rgba(220,38,38,0.25)',
+  info: '#0284C7',
+  infoDim: 'rgba(2,132,199,0.10)',
+  infoBorder: 'rgba(2,132,199,0.25)',
+
+  // ==========================================
+  // SHADOWS & GLOWS - Crisp Light Elevation
+  // ==========================================
+  cardShadow: Platform.select({
+    web: {
+      boxShadow: '0 2px 8px rgba(15,23,42,0.06)'
+    },
+    default: {
+      shadowColor: '#000',
+      shadowOffset: { width: 0, height: 2 },
+      shadowOpacity: 0.08,
+      shadowRadius: 6,
+      elevation: 2,
+    },
+  }),
+
+  cardShadowElevated: Platform.select({
+    web: {
+      boxShadow: '0 6px 18px rgba(15,23,42,0.09)'
+    },
+    default: {
+      shadowColor: '#000',
+      shadowOffset: { width: 0, height: 4 },
+      shadowOpacity: 0.12,
+      shadowRadius: 12,
+      elevation: 6,
+    },
+  }),
+
+  glowShadow: Platform.select({
+    web: { boxShadow: '0 0 14px rgba(124,58,237,0.20)' },
+    default: {
+      shadowColor: '#7C3AED',
+      shadowOffset: { width: 0, height: 0 },
+      shadowOpacity: 0.25,
+      shadowRadius: 12,
+      elevation: 0,
+    },
+  }),
+
+  btnShadow: Platform.select({
+    web: {
+      boxShadow: '0 3px 10px rgba(124,58,237,0.28)'
+    },
+    default: {
+      shadowColor: '#7C3AED',
+      shadowOffset: { width: 0, height: 4 },
+      shadowOpacity: 0.3,
+      shadowRadius: 8,
+      elevation: 5,
+    },
+  }),
+
+  innerGlow: Platform.select({
+    web: { boxShadow: 'inset 0 0 0 1.5px #7C3AED' },
+    default: {},
+  }),
+
+  blur: {
+    light: Platform.select({ web: 'blur(4px)', default: null }),
+    medium: Platform.select({ web: 'blur(8px)', default: null }),
+    heavy: Platform.select({ web: 'blur(10px)', default: null }),
+    intense: Platform.select({ web: 'blur(14px)', default: null }),
+  },
+
+  space: GlassDark.space,
+  radius: GlassDark.radius,
+  fontSize: GlassDark.fontSize,
+  fontWeight: GlassDark.fontWeight,
+  lineHeight: GlassDark.lineHeight,
+  animation: GlassDark.animation,
+  zIndex: GlassDark.zIndex,
+  maxContentWidth: 600,
+  screenPadding: 20,
+  cardPadding: 20,
+};
+
+export const Glass = GlassDark;
+export type GlassTheme = typeof GlassDark;
 
 // ==========================================
 // HELPER FUNCTIONS
@@ -248,57 +399,61 @@ export type GlassTheme = typeof Glass;
 /**
  * Create a glass card style object
  */
-export const createGlassCard = (elevated = false) => ({
-  backgroundColor: Glass.bgCard,
-  borderRadius: Glass.radius.xl,
+export const createGlassCard = (elevated = false, theme: GlassTheme = GlassDark) => ({
+  backgroundColor: theme.bgCard,
+  borderRadius: theme.radius.xl,
   borderWidth: 1,
-  borderColor: Glass.border,
-  padding: Glass.space.md,
-  ...(elevated ? Glass.cardShadowElevated : Glass.cardShadow),
+  borderColor: theme.border,
+  padding: theme.space.md,
+  ...(elevated ? theme.cardShadowElevated : theme.cardShadow),
 });
 
 /**
  * Create a glass input style object
  */
-export const createGlassInput = (focused = false) => ({
-  backgroundColor: focused ? Glass.purpleDim : Glass.bgInput,
-  borderRadius: Glass.radius.md,
+export const createGlassInput = (focused = false, theme: GlassTheme = GlassDark) => ({
+  backgroundColor: focused ? theme.purpleDim : theme.bgInput,
+  borderRadius: theme.radius.md,
   borderWidth: focused ? 1.5 : 1,
-  borderColor: focused ? Glass.borderFocus : Glass.border,
-  paddingHorizontal: Glass.space.md,
-  paddingVertical: Glass.space.sm,
+  borderColor: focused ? theme.borderFocus : theme.border,
+  paddingHorizontal: theme.space.md,
+  paddingVertical: theme.space.sm,
   minHeight: 52,
-  color: Glass.text,
-  ...(focused ? Glass.innerGlow : {}),
+  color: theme.text,
+  ...(focused ? theme.innerGlow : {}),
 });
 
 /**
  * Create a glass button style object
  */
-export const createGlassButton = (variant: 'primary' | 'secondary' | 'ghost' | 'danger' = 'primary') => {
+export const createGlassButton = (
+  variant: 'primary' | 'secondary' | 'ghost' | 'danger' | 'gradient' = 'primary',
+  theme: GlassTheme = GlassDark
+) => {
   const base = {
-    borderRadius: Glass.radius.md,
-    paddingVertical: Glass.space.sm,
-    paddingHorizontal: Glass.space.lg,
+    borderRadius: theme.radius.md,
+    paddingVertical: theme.space.sm,
+    paddingHorizontal: theme.space.lg,
     flexDirection: 'row' as const,
     alignItems: 'center' as const,
     justifyContent: 'center' as const,
-    gap: Glass.space.sm,
+    gap: theme.space.sm,
   };
 
   switch (variant) {
+    case 'gradient':
     case 'primary':
       return {
         ...base,
-        backgroundColor: Glass.purpleBright,
-        ...Glass.btnShadow,
+        backgroundColor: theme.purpleBright,
+        ...theme.btnShadow,
       };
     case 'secondary':
       return {
         ...base,
-        backgroundColor: Glass.bgCard,
+        backgroundColor: theme.bgCard,
         borderWidth: 1,
-        borderColor: Glass.borderPurple,
+        borderColor: theme.borderPurple,
       };
     case 'ghost':
       return {
@@ -308,11 +463,11 @@ export const createGlassButton = (variant: 'primary' | 'secondary' | 'ghost' | '
     case 'danger':
       return {
         ...base,
-        backgroundColor: Glass.danger,
+        backgroundColor: theme.danger,
         ...Platform.select({
           web: { boxShadow: '0 6px 24px rgba(255,107,107,0.4)' },
           default: {
-            shadowColor: Glass.danger,
+            shadowColor: theme.danger,
             shadowOffset: { width: 0, height: 6 },
             shadowOpacity: 0.4,
             shadowRadius: 18,
@@ -326,7 +481,7 @@ export const createGlassButton = (variant: 'primary' | 'secondary' | 'ghost' | '
 /**
  * Create gradient background styles for web
  */
-export const createGradient = (colors: [string, string], angle = 135) => 
+export const createGradient = (colors: [string, string], angle = 135) =>
   Platform.select({
     web: {
       background: `linear-gradient(${angle}deg, ${colors[0]} 0%, ${colors[1]} 100%)`,
@@ -339,19 +494,23 @@ export const createGradient = (colors: [string, string], angle = 135) =>
 /**
  * Glass badge style
  */
-export const createGlassBadge = (variant: 'purple' | 'teal' | 'gold' | 'danger' = 'purple') => {
+export const createGlassBadge = (
+  variant: 'purple' | 'teal' | 'gold' | 'danger' | 'info' = 'purple',
+  theme: GlassTheme = GlassDark
+) => {
   const base = {
-    paddingHorizontal: Glass.space.sm,
+    paddingHorizontal: theme.space.sm,
     paddingVertical: 2,
-    borderRadius: Glass.radius.pill,
+    borderRadius: theme.radius.pill,
     borderWidth: 1,
   };
 
   const variants = {
-    purple: { backgroundColor: Glass.purpleDim, borderColor: Glass.borderPurple },
-    teal: { backgroundColor: Glass.tealDim, borderColor: Glass.successBorder },
-    gold: { backgroundColor: Glass.goldDim, borderColor: Glass.warningBorder },
-    danger: { backgroundColor: Glass.dangerDim, borderColor: Glass.dangerBorder },
+    purple: { backgroundColor: theme.purpleDim, borderColor: theme.borderPurple },
+    teal: { backgroundColor: theme.tealDim, borderColor: theme.successBorder },
+    gold: { backgroundColor: theme.goldDim, borderColor: theme.warningBorder },
+    danger: { backgroundColor: theme.dangerDim, borderColor: theme.dangerBorder },
+    info: { backgroundColor: theme.infoDim, borderColor: theme.infoBorder },
   };
 
   return { ...base, ...variants[variant] };

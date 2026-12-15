@@ -150,6 +150,8 @@ export interface Campus360Location {
   buildingId?: string;
   floor?: string;
   roomId?: string;
+  targetSceneId?: string;
+  searchTags?: string[];
   thumbnail: string;
   embedUrl?: string;
   externalUrl?: string;
