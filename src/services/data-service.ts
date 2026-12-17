@@ -31,6 +31,7 @@ import {
   Order,
   OrderStatus,
   PaymentMethod,
+  PaymentStatus,
   Room,
   StaffPermission,
   TimetableSlot,
@@ -1118,7 +1119,7 @@ export const DataService = {
       tax,
       total,
       paymentMethod: params.paymentMethod,
-      paymentStatus: params.paymentMethod === 'UPI' ? 'paid' : 'cash_pending',
+      paymentStatus: params.paymentMethod === 'UPI' ? 'pending' : 'cash_pending',
       orderStatus: 'placed',
       pickupOtp, // 4-digit pickup code
       createdAt: now,
@@ -1403,6 +1404,76 @@ export const DataService = {
     safeUpdateDoc(doc(db, 'orders', orderId), {
       paymentMethod: 'UPI',
       paymentStatus: 'paid',
+      updatedAt: now,
+    });
+
+    return updatedOrder;
+  },
+
+  async updateOrderPaymentStatus(
+    orderId: string,
+    paymentStatus: PaymentStatus,
+    note?: string
+  ): Promise<Order> {
+    const orderIndex = runtimeOrders.findIndex((o) => o.id === orderId);
+    if (orderIndex === -1) throw new Error('Order not found');
+
+    const order = runtimeOrders[orderIndex];
+    const now = new Date().toISOString();
+
+    const updatedOrder: Order = {
+      ...order,
+      paymentStatus,
+      updatedAt: now,
+      statusHistory: [
+        ...(order.statusHistory || []),
+        {
+          status: order.orderStatus,
+          timestamp: now,
+          note: note || `Payment status updated to ${paymentStatus}`,
+        },
+      ],
+    };
+
+    runtimeOrders[orderIndex] = updatedOrder;
+    await saveToStorage(ORDERS_STORAGE_KEY, runtimeOrders);
+
+    safeUpdateDoc(doc(db, 'orders', orderId), {
+      paymentStatus,
+      updatedAt: now,
+    });
+
+    return updatedOrder;
+  },
+
+  async switchOrderPaymentToCash(orderId: string): Promise<Order> {
+    const orderIndex = runtimeOrders.findIndex((o) => o.id === orderId);
+    if (orderIndex === -1) throw new Error('Order not found');
+
+    const order = runtimeOrders[orderIndex];
+    const now = new Date().toISOString();
+
+    const updatedOrder: Order = {
+      ...order,
+      paymentMethod: 'CASH',
+      paymentStatus: 'cash_pending',
+      updatedAt: now,
+      statusHistory: [
+        ...(order.statusHistory || []),
+        {
+          status: order.orderStatus,
+          timestamp: now,
+          note: 'Switched to Cash on Delivery',
+        },
+      ],
+    };
+
+    runtimeOrders[orderIndex] = updatedOrder;
+    await saveToStorage(ORDERS_STORAGE_KEY, runtimeOrders);
+
+    safeUpdateDoc(doc(db, 'orders', orderId), {
+      paymentMethod: 'CASH',
+      paymentStatus: 'cash_pending',
       updatedAt: now,
     });
 

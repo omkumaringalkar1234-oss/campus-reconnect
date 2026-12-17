@@ -641,7 +641,7 @@ export default function FoodCourtScreen() {
                   ]}
                 >
                   <Ionicons
-                    name="cash"
+                    name={order.paymentMethod === 'UPI' ? 'qr-code' : 'cash'}
                     size={13}
                     color={
                       order.paymentStatus === 'cash_received' || order.paymentStatus === 'paid'
@@ -659,7 +659,13 @@ export default function FoodCourtScreen() {
                         : styles.paymentStatusCashText,
                     ]}
                   >
-                    {order.paymentStatus === 'cash_received' || order.paymentStatus === 'paid'
+                    {order.paymentMethod === 'UPI'
+                      ? order.paymentStatus === 'paid'
+                        ? 'UPI · PAID'
+                        : order.paymentStatus === 'failed'
+                        ? 'UPI · FAILED'
+                        : 'UPI · PENDING'
+                      : order.paymentStatus === 'cash_received'
                       ? 'CASH RECEIVED'
                       : 'CASH DUE'}
                   </Text>

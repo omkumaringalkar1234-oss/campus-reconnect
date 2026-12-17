@@ -1,9 +1,14 @@
 import { doc, setDoc, updateDoc } from 'firebase/firestore';
-import { Platform } from 'react-native';
+import { Linking, Platform } from 'react-native';
 
 import { db } from '@/lib/firebase';
 import { DataService } from './data-service';
-import { PaymentRecord, PaymentStatus } from '@/types';
+import { PaymentRecord } from '@/types';
+
+export type UpiAppOption = 'gpay' | 'phonepe' | 'paytm' | 'other';
+
+export const CANTEEN_UPI_ID = 'omkumaringalkar1234@oksbi';
+export const CANTEEN_RECEIVER_NAME = 'The Canteen Owner';
 
 // In-memory payment ledger
 let paymentRecords: PaymentRecord[] = [];
@@ -46,229 +51,183 @@ const safeUpdatePaymentDoc = (ref: any, data: any, timeoutMs = 1200) => {
   } catch {}
 };
 
-// Razorpay Test Key (Official instant sandbox key for zero-fee evaluation)
-const RAZORPAY_KEY_ID =
-  process.env.EXPO_PUBLIC_RAZORPAY_KEY_ID || 'rzp_test_1DP5mmOlF5G5ag';
-
-let razorpayScriptPromise: Promise<boolean> | null = null;
-
-export const loadRazorpayScript = (): Promise<boolean> => {
-  if (Platform.OS !== 'web' || typeof window === 'undefined') {
-    return Promise.resolve(false);
-  }
-  if ((window as any).Razorpay) {
-    return Promise.resolve(true);
-  }
-  if (razorpayScriptPromise) {
-    return razorpayScriptPromise;
-  }
-
-  razorpayScriptPromise = new Promise((resolve) => {
-    try {
-      const script = document.createElement('script');
-      script.src = 'https://checkout.razorpay.com/v1/checkout.js';
-      script.async = true;
-      script.onload = () => resolve(true);
-      script.onerror = () => {
-        console.warn('Failed to load Razorpay checkout.js script, falling back to simulated sandbox');
-        resolve(false);
-      };
-      document.body.appendChild(script);
-    } catch (e) {
-      resolve(false);
-    }
-  });
-
-  return razorpayScriptPromise;
+const UPI_APP_PACKAGES: Record<Exclude<UpiAppOption, 'other'>, { packageName: string; scheme: string }> = {
+  gpay: { packageName: 'com.google.android.apps.nbu.paisa.user', scheme: 'tez://upi/pay' },
+  phonepe: { packageName: 'com.phonepe.app', scheme: 'phonepe://pay' },
+  paytm: { packageName: 'net.one97.paytm', scheme: 'paytmmp://pay' },
 };
 
-export interface RazorpayCheckoutParams {
-  orderId: string;
+export function buildDirectUpiUri(params: {
   amount: number;
-  collegeId: string;
-  studentUid: string;
-  studentName: string;
-  studentEmail?: string;
-  studentContact?: string;
-  foodCourtName?: string;
-  description?: string;
+  orderId: string;
+  orderNumber?: string;
+  transactionId: string;
+}): string {
+  const formattedAmount = Math.max(0, Number(params.amount) || 0).toFixed(2);
+  const noteText = params.orderNumber
+    ? `Order ${params.orderNumber} (${params.orderId})`
+    : `Order ${params.orderId}`;
+
+  return (
+    `upi://pay?pa=${encodeURIComponent(CANTEEN_UPI_ID)}` +
+    `&pn=${encodeURIComponent(CANTEEN_RECEIVER_NAME)}` +
+    `&am=${encodeURIComponent(formattedAmount)}` +
+    `&cu=INR` +
+    `&tn=${encodeURIComponent(noteText)}` +
+    `&tr=${encodeURIComponent(params.transactionId)}`
+  );
 }
 
-export interface RazorpayResult {
-  success: boolean;
-  paymentId?: string;
-  orderId?: string;
-  signature?: string;
-  error?: string;
+export function buildUpiAppLaunchUrl(upiUri: string, upiApp: UpiAppOption): string {
+  const query = upiUri.split('?')[1] || '';
+
+  if (Platform.OS === 'web' && typeof navigator !== 'undefined') {
+    const isAndroid = /android/i.test(navigator.userAgent || '');
+    if (isAndroid && upiApp !== 'other') {
+      const pkg = UPI_APP_PACKAGES[upiApp].packageName;
+      return `intent://pay?${query}#Intent;scheme=upi;package=${pkg};end`;
+    }
+    return upiUri;
+  }
+
+  if (upiApp !== 'other') {
+    if (Platform.OS === 'android') {
+      return upiUri;
+    }
+    return `${UPI_APP_PACKAGES[upiApp].scheme}?${query}`;
+  }
+
+  return upiUri;
+}
+
+export async function launchDirectUpiIntent(
+  upiUri: string,
+  upiApp: UpiAppOption
+): Promise<{ launched: boolean; error?: string }> {
+  const primaryUrl = buildUpiAppLaunchUrl(upiUri, upiApp);
+
+  if (Platform.OS === 'web') {
+    if (typeof window === 'undefined' || typeof document === 'undefined') {
+      return { launched: false, error: 'No UPI app found. Please use another payment method.' };
+    }
+
+    const ua = typeof navigator !== 'undefined' ? navigator.userAgent || '' : '';
+    const isMobile = /android|iphone|ipad|ipod/i.test(ua);
+
+    if (!isMobile) {
+      // Desktop browsers generally do not have UPI apps installed
+      return {
+        launched: false,
+        error: 'No UPI app found. Please use another payment method.',
+      };
+    }
+
+    return new Promise((resolve) => {
+      let appOpened = false;
+      const markOpened = () => {
+        if (document.hidden) {
+          appOpened = true;
+        }
+      };
+      const onBlur = () => {
+        appOpened = true;
+      };
+
+      document.addEventListener('visibilitychange', markOpened);
+      window.addEventListener('blur', onBlur);
+
+      try {
+        window.location.href = primaryUrl;
+      } catch {
+        try {
+          window.location.href = upiUri;
+        } catch {}
+      }
+
+      setTimeout(() => {
+        document.removeEventListener('visibilitychange', markOpened);
+        window.removeEventListener('blur', onBlur);
+        if (appOpened) {
+          resolve({ launched: true });
+        } else {
+          resolve({
+            launched: false,
+            error: 'No UPI app found. Please use another payment method.',
+          });
+        }
+      }, 1500);
+    });
+  }
+
+  // Native Android / iOS / WebView
+  try {
+    const canOpenPrimary = await Linking.canOpenURL(primaryUrl).catch(() => false);
+    if (canOpenPrimary) {
+      await Linking.openURL(primaryUrl);
+      return { launched: true };
+    }
+
+    if (primaryUrl !== upiUri) {
+      const canOpenGeneric = await Linking.canOpenURL(upiUri).catch(() => false);
+      if (canOpenGeneric) {
+        await Linking.openURL(upiUri);
+        return { launched: true };
+      }
+    }
+
+    // Attempt direct openURL once on Android (some WebViews/Android 11+ omit package queries)
+    if (Platform.OS === 'android') {
+      try {
+        await Linking.openURL(upiUri);
+        return { launched: true };
+      } catch {
+        return {
+          launched: false,
+          error: 'No UPI app found. Please use another payment method.',
+        };
+      }
+    }
+
+    return {
+      launched: false,
+      error: 'No UPI app found. Please use another payment method.',
+    };
+  } catch {
+    return {
+      launched: false,
+      error: 'No UPI app found. Please use another payment method.',
+    };
+  }
 }
 
 export const PaymentService = {
   /**
-   * Launch official Razorpay Online Checkout (UPI / GPay / PhonePe / Cards / NetBanking)
-   */
-  async openRazorpayCheckout(params: RazorpayCheckoutParams): Promise<RazorpayResult> {
-    const isWeb = Platform.OS === 'web' && typeof window !== 'undefined';
-
-    if (isWeb) {
-      const isLoaded = await loadRazorpayScript();
-      if (isLoaded && (window as any).Razorpay) {
-        return new Promise<RazorpayResult>((resolve) => {
-          const options = {
-            key: RAZORPAY_KEY_ID,
-            amount: Math.round(params.amount * 100), // in paise (₹1 = 100 paise)
-            currency: 'INR',
-            name: params.foodCourtName || 'JSPM Central Food Court',
-            description: params.description || `Canteen Order #${params.orderId.slice(-6).toUpperCase()}`,
-            image:
-              'https://images.unsplash.com/photo-1562774053-701939374585?auto=format&fit=crop&w=200&q=80',
-            handler: async (response: any) => {
-              const paymentId = response.razorpay_payment_id || `pay_rzp_${Date.now()}`;
-              const now = new Date().toISOString();
-
-              // Update order payment status in runtime & persistence
-              await DataService.switchOrderPaymentToUpi(params.orderId, paymentId);
-
-              const record: PaymentRecord = {
-                id: paymentId,
-                orderId: params.orderId,
-                collegeId: params.collegeId,
-                studentUid: params.studentUid,
-                amount: params.amount,
-                method: 'UPI',
-                status: 'paid',
-                upiRef: paymentId,
-                createdAt: now,
-                verifiedAt: now,
-              };
-              paymentRecords.push(record);
-              safeSetPaymentDoc(doc(db, 'payments', paymentId), record);
-
-              resolve({
-                success: true,
-                paymentId,
-                orderId: response.razorpay_order_id,
-                signature: response.razorpay_signature,
-              });
-            },
-            prefill: {
-              name: params.studentName || 'Aarav Kulkarni',
-              email: params.studentEmail || 'student@jspm.edu',
-              contact: params.studentContact || '9876543210',
-            },
-            notes: {
-              orderId: params.orderId,
-              studentUid: params.studentUid,
-              campus: 'JSPM Tathawade',
-            },
-            theme: {
-              color: '#10B981', // Brand Emerald Green
-            },
-            modal: {
-              ondismiss: () => {
-                resolve({
-                  success: false,
-                  error: 'Razorpay checkout closed by user',
-                });
-              },
-            },
-          };
-
-          try {
-            const rzp = new (window as any).Razorpay(options);
-            rzp.on('payment.failed', (response: any) => {
-              resolve({
-                success: false,
-                error: response.error?.description || 'Online payment transaction failed',
-              });
-            });
-            rzp.open();
-          } catch (e: any) {
-            console.warn('Razorpay open failed:', e);
-            // Fallback to simulated instant payment
-            this.simulateInstantPayment(params).then(resolve);
-          }
-        });
-      }
-    }
-
-    // Fallback for native mobile / non-web or script block
-    return this.simulateInstantPayment(params);
-  },
-
-  /**
-   * Safe sandbox instant payment simulator
-   */
-  async simulateInstantPayment(params: RazorpayCheckoutParams): Promise<RazorpayResult> {
-    const paymentId = `pay_rzp_sim_${Date.now()}`;
-    const now = new Date().toISOString();
-
-    await DataService.switchOrderPaymentToUpi(params.orderId, paymentId);
-
-    const record: PaymentRecord = {
-      id: paymentId,
-      orderId: params.orderId,
-      collegeId: params.collegeId,
-      studentUid: params.studentUid,
-      amount: params.amount,
-      method: 'UPI',
-      status: 'paid',
-      upiRef: paymentId,
-      createdAt: now,
-      verifiedAt: now,
-    };
-    paymentRecords.push(record);
-    safeSetPaymentDoc(doc(db, 'payments', paymentId), record);
-
-    return {
-      success: true,
-      paymentId,
-    };
-  },
-
-  /**
-   * Generates standard NPCI UPI payment deep-link and creates pending payment record
+   * Creates a Direct UPI Intent payment record in PENDING status.
+   * Never marks as paid automatically.
    */
   async initiateUpiPayment(params: {
     orderId: string;
+    orderNumber?: string;
     collegeId: string;
     studentUid: string;
     amount: number;
-    payeeVpa?: string;
-    payeeName?: string;
-    foodCourtId?: string;
   }): Promise<{
     paymentId: string;
+    transactionId: string;
     upiUri: string;
-    qrPayload: string;
     amount: number;
     payeeVpa: string;
     payeeName: string;
   }> {
     const paymentId = `pay_upi_${Date.now()}_${Math.random().toString(36).substring(2, 6)}`;
+    const transactionId = `TXN${Date.now()}${Math.random().toString(36).substring(2, 6).toUpperCase()}`;
 
-    let resolvedPayeeVpa = params.payeeVpa;
-    let resolvedPayeeName = params.payeeName;
-
-    if (!resolvedPayeeVpa) {
-      try {
-        const config = await DataService.getPayoutConfig(params.foodCourtId || 'fc_jspm_main');
-        resolvedPayeeVpa = config.upiVpa;
-        resolvedPayeeName = config.businessName;
-      } catch {
-        resolvedPayeeVpa = 'campusconnect.canteen@okhdfcbank';
-        resolvedPayeeName = 'Campus Connect Canteen';
-      }
-    }
-
-    const payeeVpa = resolvedPayeeVpa || 'campusconnect.canteen@okhdfcbank';
-    const payeeName = resolvedPayeeName || 'Campus Connect Canteen';
-    const encodedPayeeName = encodeURIComponent(payeeName);
-    const transactionNote = encodeURIComponent(`Order_${params.orderId}`);
-
-    // NPCI UPI Specification URI
-    const upiUri = `upi://pay?pa=${payeeVpa}&pn=${encodedPayeeName}&tr=${params.orderId}&am=${params.amount.toFixed(
-      2
-    )}&cu=INR&tn=${transactionNote}`;
+    const upiUri = buildDirectUpiUri({
+      amount: params.amount,
+      orderId: params.orderId,
+      orderNumber: params.orderNumber,
+      transactionId,
+    });
 
     const newRecord: PaymentRecord = {
       id: paymentId,
@@ -278,6 +237,7 @@ export const PaymentService = {
       amount: params.amount,
       method: 'UPI',
       status: 'pending',
+      upiRef: transactionId,
       createdAt: new Date().toISOString(),
     };
 
@@ -286,35 +246,28 @@ export const PaymentService = {
 
     return {
       paymentId,
+      transactionId,
       upiUri,
-      qrPayload: upiUri,
       amount: params.amount,
-      payeeVpa,
-      payeeName,
+      payeeVpa: CANTEEN_UPI_ID,
+      payeeName: CANTEEN_RECEIVER_NAME,
     };
   },
 
   /**
-   * Server-side UPI payment verification
-   * Requires authentic 12-digit UTR or gateway reference before marking paid
+   * Manual confirmation by student ("I have completed payment")
    */
-  async verifyUpiPayment(
+  async confirmManualUpiPayment(
     orderId: string,
-    upiRef: string
+    transactionId?: string
   ): Promise<{ success: boolean; message: string; paymentRecord?: PaymentRecord }> {
-    if (!upiRef || upiRef.trim().length < 6) {
-      return {
-        success: false,
-        message: 'Invalid UPI Transaction Reference (UTR). Must be at least 6 characters.',
-      };
-    }
-
     const order = await DataService.getOrderById(orderId);
     if (!order) {
       return { success: false, message: 'Associated order not found.' };
     }
 
     const now = new Date().toISOString();
+    const refId = (transactionId || `UPI${Date.now()}`).trim();
 
     let record = paymentRecords.find((p) => p.orderId === orderId);
     if (!record) {
@@ -331,13 +284,11 @@ export const PaymentService = {
       paymentRecords.push(record);
     }
 
-    // Verify and finalize payment
     record.status = 'paid';
-    record.upiRef = upiRef.trim();
+    record.upiRef = refId;
     record.verifiedAt = now;
 
-    // Update order payment status in data service
-    await DataService.switchOrderPaymentToUpi(orderId, upiRef.trim());
+    await DataService.switchOrderPaymentToUpi(orderId, refId);
 
     safeUpdatePaymentDoc(doc(db, 'payments', record.id), {
       status: 'paid',
@@ -347,14 +298,25 @@ export const PaymentService = {
 
     return {
       success: true,
-      message: 'Payment verified successfully via banking network.',
+      message: 'Payment confirmed! Show your pickup OTP at the counter.',
       paymentRecord: record,
     };
   },
 
   /**
-   * Cash payment initialization: Starts with cash_pending.
-   * Never automatically marked paid.
+   * Mark UPI payment as failed
+   */
+  async markUpiPaymentFailed(orderId: string, reason = 'Payment failed or cancelled by user') {
+    const record = paymentRecords.find((p) => p.orderId === orderId);
+    if (record) {
+      record.status = 'failed';
+      safeUpdatePaymentDoc(doc(db, 'payments', record.id), { status: 'failed' });
+    }
+    await DataService.updateOrderPaymentStatus(orderId, 'failed', reason);
+  },
+
+  /**
+   * Cash on Delivery initialization: Starts with cash_pending.
    */
   async initiateCashPayment(
     orderId: string,
@@ -380,9 +342,6 @@ export const PaymentService = {
     return newRecord;
   },
 
-  /**
-   * Get payment details for an order
-   */
   async getPaymentForOrder(orderId: string): Promise<PaymentRecord | null> {
     return paymentRecords.find((p) => p.orderId === orderId) || null;
   },

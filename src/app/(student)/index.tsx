@@ -411,7 +411,13 @@ export default function StudentHomeScreen() {
             {/* Subtext and Pickup OTP */}
             <View style={styles.orderFooterRow}>
               <Text style={styles.orderFooterSubtext}>
-                Cash At Pickup · Pay at Counter
+                {activeOrder.paymentMethod === 'UPI'
+                  ? activeOrder.paymentStatus === 'paid'
+                    ? 'Online UPI · Payment Successful'
+                    : activeOrder.paymentStatus === 'failed'
+                    ? 'Online UPI · Payment Failed'
+                    : 'Online UPI · Payment Pending'
+                  : 'Cash on Delivery · Pay at Counter'}
               </Text>
 
               {activeOrder.pickupOtp && (

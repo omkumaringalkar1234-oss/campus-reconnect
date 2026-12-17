@@ -18,8 +18,15 @@ import { GlassTheme } from '@/constants/glass-theme';
 import { useAuth } from '@/context/auth-context';
 import { useAppTheme } from '@/context/theme-context';
 import { DataService, formatCleanDisplayName } from '@/services/data-service';
+import {
+  CANTEEN_RECEIVER_NAME,
+  CANTEEN_UPI_ID,
+  PaymentService,
+  UpiAppOption,
+  launchDirectUpiIntent,
+} from '@/services/payment-service';
 import { SoundService } from '@/services/sound-service';
-import { FoodItem, Order, OrderStatus } from '@/types';
+import { FoodItem, Order, OrderStatus, PaymentMethod } from '@/types';
 import {
   GlassCard,
   GlassView,
@@ -44,8 +51,19 @@ export default function CanteenScreen() {
   const [foodItems, setFoodItems] = useState<FoodItem[]>([]);
   const [cart, setCart] = useState<Record<string, number>>({});
   const [cartModalVisible, setCartModalVisible] = useState(false);
+  const [selectedPaymentMethod, setSelectedPaymentMethod] = useState<PaymentMethod>('CASH');
+  const [selectedUpiApp, setSelectedUpiApp] = useState<UpiAppOption>('gpay');
   const [submittingOrder, setSubmittingOrder] = useState(false);
   const [confirmedOrder, setConfirmedOrder] = useState<Order | null>(null);
+
+  // Direct UPI Intent Payment Status Screen State
+  const [upiStatusModalVisible, setUpiStatusModalVisible] = useState(false);
+  const [upiPaymentState, setUpiPaymentState] = useState<'pending' | 'success' | 'failed'>('pending');
+  const [upiOrder, setUpiOrder] = useState<Order | null>(null);
+  const [upiTransactionId, setUpiTransactionId] = useState('');
+  const [upiUriString, setUpiUriString] = useState('');
+  const [upiNotice, setUpiNotice] = useState<string | null>(null);
+  const [upiConfirming, setUpiConfirming] = useState(false);
 
   // Order History State
   const [showHistoryModal, setShowHistoryModal] = useState(false);
@@ -201,12 +219,37 @@ export default function CanteenScreen() {
         studentName: formatCleanDisplayName(profile.name, profile.email),
         studentIdentifier,
         items: itemsToOrder,
-        paymentMethod: 'CASH',
+        paymentMethod: selectedPaymentMethod,
       });
 
-      setConfirmedOrder(newOrder);
-      setCart({});
-      setCartModalVisible(false);
+      if (selectedPaymentMethod === 'UPI') {
+        const upiResult = await PaymentService.initiateUpiPayment({
+          orderId: newOrder.id,
+          orderNumber: newOrder.orderNumber,
+          collegeId: college.id,
+          studentUid: profile.uid,
+          amount: newOrder.total,
+        });
+
+        setUpiOrder(newOrder);
+        setUpiTransactionId(upiResult.transactionId);
+        setUpiUriString(upiResult.upiUri);
+        setUpiPaymentState('pending');
+        setUpiNotice(null);
+        setCart({});
+        setCartModalVisible(false);
+        setUpiStatusModalVisible(true);
+
+        const launchRes = await launchDirectUpiIntent(upiResult.upiUri, selectedUpiApp);
+        if (!launchRes.launched) {
+          setUpiNotice(launchRes.error || 'No UPI app found. Please use another payment method.');
+        }
+      } else {
+        await PaymentService.initiateCashPayment(newOrder.id, college.id, profile.uid, newOrder.total);
+        setConfirmedOrder(newOrder);
+        setCart({});
+        setCartModalVisible(false);
+      }
 
       await loadMenuAndHistory();
     } catch (err: any) {
@@ -214,6 +257,80 @@ export default function CanteenScreen() {
     } finally {
       setSubmittingOrder(false);
     }
+  };
+
+  const handleOpenUpiForExistingOrder = async (order: Order) => {
+    try {
+      const upiResult = await PaymentService.initiateUpiPayment({
+        orderId: order.id,
+        orderNumber: order.orderNumber,
+        collegeId: order.collegeId,
+        studentUid: profile?.uid || order.studentUid,
+        amount: order.total,
+      });
+      setUpiOrder(order);
+      setUpiTransactionId(upiResult.transactionId);
+      setUpiUriString(upiResult.upiUri);
+      setUpiPaymentState('pending');
+      setUpiNotice(null);
+      setUpiStatusModalVisible(true);
+
+      const launchRes = await launchDirectUpiIntent(upiResult.upiUri, selectedUpiApp);
+      if (!launchRes.launched) {
+        setUpiNotice(launchRes.error || 'No UPI app found. Please use another payment method.');
+      }
+    } catch (err: any) {
+      alert(err?.message || 'Could not start UPI payment.');
+    }
+  };
+
+  const handleRetryUpiIntent = async () => {
+    if (!upiOrder) return;
+    setUpiPaymentState('pending');
+    setUpiNotice(null);
+    await DataService.updateOrderPaymentStatus(upiOrder.id, 'pending', 'Retrying UPI Intent');
+    const launchRes = await launchDirectUpiIntent(upiUriString, selectedUpiApp);
+    if (!launchRes.launched) {
+      setUpiNotice(launchRes.error || 'No UPI app found. Please use another payment method.');
+    }
+    await loadMenuAndHistory();
+  };
+
+  const handleManualConfirmUpiPayment = async () => {
+    if (!upiOrder) return;
+    try {
+      setUpiConfirming(true);
+      const res = await PaymentService.confirmManualUpiPayment(upiOrder.id, upiTransactionId);
+      if (res.success) {
+        setUpiPaymentState('success');
+        setUpiNotice(null);
+      } else {
+        setUpiPaymentState('failed');
+        setUpiNotice(res.message);
+      }
+      await loadMenuAndHistory();
+    } catch (err: any) {
+      setUpiPaymentState('failed');
+      setUpiNotice(err?.message || 'Could not confirm payment.');
+    } finally {
+      setUpiConfirming(false);
+    }
+  };
+
+  const handleMarkUpiFailed = async () => {
+    if (!upiOrder) return;
+    await PaymentService.markUpiPaymentFailed(upiOrder.id);
+    setUpiPaymentState('failed');
+    setUpiNotice('Payment marked as failed. You can retry UPI or switch to Cash on Delivery.');
+    await loadMenuAndHistory();
+  };
+
+  const handleSwitchUpiToCash = async () => {
+    if (!upiOrder) return;
+    const updated = await DataService.switchOrderPaymentToCash(upiOrder.id);
+    setUpiStatusModalVisible(false);
+    setConfirmedOrder(updated);
+    await loadMenuAndHistory();
   };
 
   const handleCancelOrder = (orderId: string) => {
@@ -442,11 +559,28 @@ export default function CanteenScreen() {
                 <View style={styles.activePaymentInfo}>
                   <Text style={styles.activePaymentTotal}>Total: ₹{activeOrders[0].total}</Text>
                   <Text style={styles.activePaymentMethodText}>
-                    💵 Cash at Counter (Pay on pickup)
+                    {activeOrders[0].paymentMethod === 'UPI'
+                      ? activeOrders[0].paymentStatus === 'paid'
+                        ? '✅ Paid via Direct UPI'
+                        : activeOrders[0].paymentStatus === 'failed'
+                        ? '❌ UPI Payment Failed'
+                        : '⏳ UPI Payment Pending'
+                      : '💵 Cash on Delivery (Pay at counter)'}
                   </Text>
                 </View>
 
                 <View style={{ flexDirection: 'row', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
+                  {activeOrders[0].paymentMethod === 'UPI' &&
+                    activeOrders[0].paymentStatus !== 'paid' && (
+                      <GlassButton
+                        variant="primary"
+                        size="sm"
+                        leftIcon={<Ionicons name="flash" size={13} color="#FFFFFF" />}
+                        onPress={() => handleOpenUpiForExistingOrder(activeOrders[0])}
+                      >
+                        {activeOrders[0].paymentStatus === 'failed' ? 'Retry UPI' : 'Complete UPI'}
+                      </GlassButton>
+                    )}
                   {(activeOrders[0].orderStatus === 'placed' || activeOrders[0].orderStatus === 'accepted') && (
                     <GlassButton
                       variant="danger"
@@ -645,7 +779,7 @@ export default function CanteenScreen() {
       </ScrollView>
 
       {/* FLOATING CART BAR */}
-      {cartTotalItems > 0 && !cartModalVisible && !confirmedOrder && !showHistoryModal && (
+      {cartTotalItems > 0 && !cartModalVisible && !upiStatusModalVisible && !confirmedOrder && !showHistoryModal && (
         <View style={styles.floatingCartContainer}>
           <Pressable
             style={styles.floatingCartBar}
@@ -679,7 +813,7 @@ export default function CanteenScreen() {
             <View>
               <Text style={styles.cartModalTitle}>Your Order</Text>
               <Text style={styles.cartModalSub}>
-                JSPM Food Court • Cash at Pickup
+                JSPM Food Court • Cash on Delivery or Direct UPI
               </Text>
             </View>
             <Pressable
@@ -722,21 +856,100 @@ export default function CanteenScreen() {
               );
             })}
 
-            {/* PAYMENT METHOD SUMMARY */}
+            {/* PAYMENT METHOD SELECTOR */}
             <View style={styles.paymentSection}>
-              <Text style={styles.paymentSectionTitle}>Payment Method</Text>
+              <Text style={styles.paymentSectionTitle}>Select Payment Method</Text>
 
               <View style={styles.paymentOptionsRow}>
-                <View style={[styles.paymentOptionCard, styles.activePaymentOption]}>
-                  <Ionicons name="cash-outline" size={24} color={glass.purple} />
-                  <Text style={[styles.paymentOptionName, styles.activePaymentText]}>
-                    Cash At Pickup
+                <Pressable
+                  style={[
+                    styles.paymentOptionCard,
+                    selectedPaymentMethod === 'CASH' && styles.activePaymentOption,
+                  ]}
+                  onPress={() => setSelectedPaymentMethod('CASH')}
+                >
+                  <Ionicons
+                    name="cash-outline"
+                    size={24}
+                    color={selectedPaymentMethod === 'CASH' ? glass.purple : glass.textMuted}
+                  />
+                  <Text
+                    style={[
+                      styles.paymentOptionName,
+                      selectedPaymentMethod === 'CASH' && styles.activePaymentText,
+                    ]}
+                  >
+                    Cash on Delivery
                   </Text>
                   <Text style={styles.paymentOptionDesc}>
-                    Pay cash at counter when collecting your food
+                    Pay cash at counter on pickup
                   </Text>
-                </View>
+                </Pressable>
+
+                <Pressable
+                  style={[
+                    styles.paymentOptionCard,
+                    selectedPaymentMethod === 'UPI' && styles.activePaymentOption,
+                  ]}
+                  onPress={() => setSelectedPaymentMethod('UPI')}
+                >
+                  <Ionicons
+                    name="qr-code-outline"
+                    size={24}
+                    color={selectedPaymentMethod === 'UPI' ? glass.purple : glass.textMuted}
+                  />
+                  <Text
+                    style={[
+                      styles.paymentOptionName,
+                      selectedPaymentMethod === 'UPI' && styles.activePaymentText,
+                    ]}
+                  >
+                    Online Payment (UPI)
+                  </Text>
+                  <Text style={styles.paymentOptionDesc}>
+                    Direct UPI Intent • Zero fee
+                  </Text>
+                </Pressable>
               </View>
+
+              {selectedPaymentMethod === 'UPI' && (
+                <View style={styles.upiAppsSection}>
+                  <Text style={styles.upiAppsTitle}>Choose UPI App</Text>
+                  <View style={styles.upiAppsGrid}>
+                    {(
+                      [
+                        { id: 'gpay', label: 'Google Pay', icon: 'logo-google' },
+                        { id: 'phonepe', label: 'PhonePe', icon: 'phone-portrait-outline' },
+                        { id: 'paytm', label: 'Paytm', icon: 'wallet-outline' },
+                        { id: 'other', label: 'Other UPI Apps', icon: 'apps-outline' },
+                      ] as const
+                    ).map((app) => {
+                      const active = selectedUpiApp === app.id;
+                      return (
+                        <Pressable
+                          key={app.id}
+                          style={[styles.upiAppChip, active && styles.upiAppChipActive]}
+                          onPress={() => setSelectedUpiApp(app.id)}
+                        >
+                          <Ionicons
+                            name={app.icon}
+                            size={16}
+                            color={active ? glass.purple : glass.textMuted}
+                          />
+                          <Text
+                            style={[
+                              styles.upiAppChipText,
+                              active && styles.upiAppChipTextActive,
+                            ]}
+                          >
+                            {app.label}
+                          </Text>
+                        </Pressable>
+                      );
+                    })}
+                  </View>
+                </View>
+              )}
 
               <GlassView variant="default" style={styles.billBreakdown}>
                 <View style={styles.billRow}>
@@ -768,12 +981,177 @@ export default function CanteenScreen() {
                 <ActivityIndicator color="#FFFFFF" />
               ) : (
                 <Text style={styles.checkoutBtnText}>
-                  Place Order • ₹{cartSubtotal}
+                  {selectedPaymentMethod === 'UPI'
+                    ? `Pay Now • ₹${cartSubtotal}`
+                    : `Place Order • ₹${cartSubtotal}`}
                 </Text>
               )}
             </GlassButton>
           </View>
         </View>
+      </GlassModal>
+
+      {/* DIRECT UPI PAYMENT STATUS SCREEN */}
+      <GlassModal
+        visible={upiStatusModalVisible}
+        onClose={() => setUpiStatusModalVisible(false)}
+        size="md"
+      >
+        {upiOrder && (
+          <View style={styles.confirmCard}>
+            <View
+              style={[
+                styles.upiStatusBadge,
+                upiPaymentState === 'success'
+                  ? styles.upiStatusSuccessBadge
+                  : upiPaymentState === 'failed'
+                  ? styles.upiStatusFailedBadge
+                  : styles.upiStatusPendingBadge,
+              ]}
+            >
+              <Ionicons
+                name={
+                  upiPaymentState === 'success'
+                    ? 'checkmark-circle'
+                    : upiPaymentState === 'failed'
+                    ? 'close-circle'
+                    : 'time'
+                }
+                size={18}
+                color={
+                  upiPaymentState === 'success'
+                    ? glass.teal
+                    : upiPaymentState === 'failed'
+                    ? glass.danger
+                    : glass.gold
+                }
+              />
+              <Text
+                style={[
+                  styles.upiStatusBadgeText,
+                  {
+                    color:
+                      upiPaymentState === 'success'
+                        ? glass.teal
+                        : upiPaymentState === 'failed'
+                        ? glass.danger
+                        : glass.gold,
+                  },
+                ]}
+              >
+                {upiPaymentState === 'success'
+                  ? 'Payment Successful'
+                  : upiPaymentState === 'failed'
+                  ? 'Payment Failed'
+                  : 'Payment Pending'}
+              </Text>
+            </View>
+
+            <Text style={styles.confirmTitle}>
+              {upiPaymentState === 'success'
+                ? 'UPI Payment Confirmed!'
+                : upiPaymentState === 'failed'
+                ? 'UPI Payment Not Completed'
+                : 'Complete Your UPI Payment'}
+            </Text>
+            <Text style={styles.upiAmountText}>
+              {upiOrder.orderNumber} • ₹{upiOrder.total}
+            </Text>
+
+            <GlassView variant="default" style={styles.upiBankCard}>
+              <Text style={styles.upiBankName}>{CANTEEN_RECEIVER_NAME}</Text>
+              <Text style={styles.upiBankDetail}>
+                UPI ID: <Text style={{ color: glass.purple, fontWeight: '700' }}>{CANTEEN_UPI_ID}</Text>
+              </Text>
+              <Text style={styles.upiBankDetail}>
+                Txn Ref: <Text style={{ color: glass.text }}>{upiTransactionId}</Text>
+              </Text>
+            </GlassView>
+
+            {upiNotice && (
+              <View style={styles.upiNoticeBox}>
+                <Ionicons name="alert-circle-outline" size={16} color={glass.gold} />
+                <Text style={styles.upiNoticeText}>{upiNotice}</Text>
+              </View>
+            )}
+
+            {upiPaymentState === 'pending' && (
+              <View style={{ width: '100%', gap: 10, marginTop: 12 }}>
+                <Text style={styles.upiManualNote}>
+                  Payment stays Pending until you confirm after completing payment in your UPI app.
+                </Text>
+
+                <GlassButton
+                  variant="primary"
+                  size="md"
+                  onPress={handleManualConfirmUpiPayment}
+                  disabled={upiConfirming}
+                >
+                  {upiConfirming ? 'Confirming...' : 'I have completed payment'}
+                </GlassButton>
+
+                <GlassButton variant="secondary" size="md" onPress={handleRetryUpiIntent}>
+                  Open UPI App Again
+                </GlassButton>
+
+                <View style={{ flexDirection: 'row', gap: 8 }}>
+                  <GlassButton
+                    variant="ghost"
+                    size="sm"
+                    onPress={handleSwitchUpiToCash}
+                    style={{ flex: 1 }}
+                  >
+                    Cash on Delivery
+                  </GlassButton>
+                  <GlassButton
+                    variant="danger"
+                    size="sm"
+                    onPress={handleMarkUpiFailed}
+                    style={{ flex: 1 }}
+                  >
+                    Mark Failed
+                  </GlassButton>
+                </View>
+              </View>
+            )}
+
+            {upiPaymentState === 'success' && (
+              <View style={{ width: '100%', alignItems: 'center', marginTop: 12, gap: 12 }}>
+                <GlassView variant="default" style={styles.confirmOtpBox}>
+                  <Text style={styles.confirmOtpLabel}>YOUR 4-DIGIT PICKUP OTP</Text>
+                  <Text style={styles.confirmOtpCode}>{upiOrder.pickupOtp}</Text>
+                </GlassView>
+
+                <GlassButton
+                  variant="primary"
+                  size="md"
+                  onPress={() => setUpiStatusModalVisible(false)}
+                  style={{ width: '100%' }}
+                >
+                  View & Track on Menu
+                </GlassButton>
+              </View>
+            )}
+
+            {upiPaymentState === 'failed' && (
+              <View style={{ width: '100%', gap: 10, marginTop: 12 }}>
+                <GlassButton variant="primary" size="md" onPress={handleRetryUpiIntent}>
+                  Retry UPI Payment
+                </GlassButton>
+                <GlassButton variant="secondary" size="md" onPress={handleSwitchUpiToCash}>
+                  Use Cash on Delivery Instead
+                </GlassButton>
+                <GlassButton
+                  variant="ghost"
+                  size="sm"
+                  onPress={() => setUpiStatusModalVisible(false)}
+                >
+                  Close
+                </GlassButton>
+              </View>
+            )}
+          </View>
+        )}
       </GlassModal>
 
       {/* CONFIRMED ORDER & OTP DIALOG */}
@@ -1327,6 +1705,99 @@ const createStyles = (glass: GlassTheme) => StyleSheet.create({
     color: glass.textMuted,
     marginTop: glass.space.xs,
     textAlign: 'center',
+  },
+  upiAppsSection: {
+    marginBottom: glass.space.lg,
+  },
+  upiAppsTitle: {
+    fontSize: glass.fontSize.sm,
+    fontWeight: glass.fontWeight.bold,
+    color: glass.textSub,
+    marginBottom: glass.space.sm,
+  },
+  upiAppsGrid: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: glass.space.sm,
+  },
+  upiAppChip: {
+    flexBasis: '48%',
+    flexGrow: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+    paddingVertical: 10,
+    paddingHorizontal: 10,
+    borderRadius: glass.radius.md,
+    backgroundColor: glass.bgCard,
+    borderWidth: 1,
+    borderColor: glass.border,
+  },
+  upiAppChipActive: {
+    borderColor: glass.purple,
+    backgroundColor: glass.purpleDim,
+  },
+  upiAppChipText: {
+    fontSize: glass.fontSize.sm,
+    fontWeight: glass.fontWeight.semibold,
+    color: glass.textMuted,
+  },
+  upiAppChipTextActive: {
+    color: glass.purple,
+    fontWeight: glass.fontWeight.bold,
+  },
+  upiStatusBadge: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    borderRadius: glass.radius.pill,
+    borderWidth: 1,
+    marginBottom: glass.space.md,
+  },
+  upiStatusPendingBadge: {
+    backgroundColor: glass.warningDim,
+    borderColor: glass.warningBorder,
+  },
+  upiStatusSuccessBadge: {
+    backgroundColor: glass.tealDim,
+    borderColor: glass.successBorder,
+  },
+  upiStatusFailedBadge: {
+    backgroundColor: glass.dangerDim,
+    borderColor: glass.dangerBorder,
+  },
+  upiStatusBadgeText: {
+    fontSize: glass.fontSize.xs,
+    fontWeight: glass.fontWeight.extrabold,
+    textTransform: 'uppercase',
+    letterSpacing: 0.6,
+  },
+  upiNoticeBox: {
+    width: '100%',
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    padding: 10,
+    borderRadius: glass.radius.md,
+    backgroundColor: glass.warningDim,
+    borderWidth: 1,
+    borderColor: glass.warningBorder,
+    marginTop: glass.space.sm,
+  },
+  upiNoticeText: {
+    flex: 1,
+    fontSize: glass.fontSize.xs,
+    color: glass.text,
+    lineHeight: 16,
+  },
+  upiManualNote: {
+    fontSize: glass.fontSize.xs,
+    color: glass.textMuted,
+    textAlign: 'center',
+    lineHeight: 16,
   },
   billBreakdown: {
     padding: glass.space.md,
